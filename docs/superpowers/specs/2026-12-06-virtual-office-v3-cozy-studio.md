@@ -36,7 +36,7 @@ Ruangan 22 × 15 u (sekarang 16 × 11). Dinding cuma belakang + kiri (cutaway), 
 ## Zona dan isinya
 | Zona | Isi wajib | Spot idle v2 |
 |---|---|---|
-| Lobby (depan tengah) | meja resepsionis kayu, papan nama neon "DINOSAUR RUSH" (logo game sendiri), patung maskot Bronto besar (pakai `public/assets/dino_bronto.glb` dari game, fallback primitive), keset, rak piala kecil | — |
+| Lobby (depan tengah) | meja resepsionis kayu, papan nama tulisan biasa "Tangbin Gamehouse" (koreksi tangbin 2026-12-06: tanpa neon dino), patung maskot Bronto besar (pakai `public/assets/dino_bronto.glb` dari game, fallback primitive), keset, rak piala kecil | — |
 | Area kerja | 5 meja sesuai Task 3b v2, kursi gaming, lampu meja, sticky notes warna-warni, tanaman kecil di bawah meja, karpet besar di bawah grup meja | `desk` |
 | Ruang kaca Aizen | sesuai Task 3b: kaca, meja bos, kursi tinggi, papan sprint kecil; tambah rak buku mini + tanaman besar | — |
 | Ruang rapat | meja panjang + 6 kursi, TV dinding nampilin layar judul Dinosaur Rush, whiteboard dengan coretan (tekstur canvas) | `tengah` (ngobrol) |
@@ -50,7 +50,7 @@ Ruangan 22 × 15 u (sekarang 16 × 11). Dinding cuma belakang + kiri (cutaway), 
 - Palet hangat: lantai kayu madu, dinding plester krem, satu dinding aksen bata (dinding kiri, tekstur canvas), karpet hijau zaitun / terakota, aksen hitam jaket studio + warna role.
 - Material tetap toon (`toon()`), outline cuma di avatar.
 - Siang: matahari masuk dari jendela (DirectionalLight hangat), hemi terang.
-- Malam: hemi redup kebiruan, nyala: lampu meja, string lights lounge (kedip pelan), neon lobby, layar monitor/TV/arcade (emissive), lampu gantung pantry. **Maksimal 4 PointLight aktif**; sisa "cahaya" = emissive + decal lingkaran cahaya transparan di lantai (gradient canvas).
+- Malam: hemi redup kebiruan, nyala: lampu meja, string lights lounge (kedip pelan), layar monitor/TV/arcade (emissive), lampu gantung pantry. **Maksimal 4 PointLight aktif**; sisa "cahaya" = emissive + decal lingkaran cahaya transparan di lantai (gradient canvas).
 - Transisi siang/malam ikut jam WIB seperti sekarang, crossfade 2 detik.
 
 ## Hidup-hidup kecil (murah)

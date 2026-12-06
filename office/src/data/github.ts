@@ -3,15 +3,18 @@ import type { CiState, OfficeView } from './types';
 
 /**
  * Sumber data:
- * - status.json & file plan dibaca dari raw.githubusercontent.com (nggak makan kuota REST API),
- *   tiap 60 dtk, pakai cache-buster karena CDN raw nge-cache sampai 5 menit.
+ * - status.json dibaca dari raw.githubusercontent.com tiap 5 dtk selama tab kelihatan (nggak makan kuota REST API).
+ *   CDN raw nge-cache sampai 5 menit, jadi status dari jalur ini bisa telat ≤ 5 mnt (jalur cepat = Firebase, realtime.ts).
+ *   File plan cukup tiap 60 dtk.
  * - PR open, CI, dan events dari REST API publik tanpa token. Limitnya 60 request/jam per IP,
  *   dan respons 304 TETAP dihitung kalau tanpa token, jadi API cuma dipanggil tiap 5 menit
  *   (3 request = 36/jam) dan berhenti dulu kalau sisa kuota menipis.
  */
-export const RAW_INTERVAL_MS = 60_000;
+export const RAW_INTERVAL_MS = 5_000;
+export const PLAN_INTERVAL_MS = 60_000;
 export const API_INTERVAL_MS = 300_000;
-export const DELAYED_INTERVAL_MS = 300_000;
+/** raw gagal (jaringan / 429): coba lagi lebih jarang */
+export const DELAYED_INTERVAL_MS = 30_000;
 const LOW_QUOTA = 6;
 export const DEFAULT_PLAN = 'docs/superpowers/plans/2026-12-06-sprint1-core-runner.md';
 export const STATUS_BRANCH = 'office-status';
@@ -23,6 +26,8 @@ export interface PollMeta {
 export interface Poller {
   tick(now?: Date): Promise<void>;
   nextDelayMs(): number;
+  /** Status dari realtime (Firebase): raw status GitHub nggak di-fetch selama aktif. null = balik ke GitHub. */
+  setExternalStatus(raw: string | null, now?: Date): void;
 }
 
 class RateLimited extends Error {
@@ -48,7 +53,10 @@ export function createPoller(opts: {
   let ci: CiState = 'unknown';
   let events: unknown[] = [];
   let nextApiAt = 0;
+  let nextPlanAt = 0;
+  let external = false;
   let delayed = false;
+  let rawFailed = false;
 
   async function getRaw(path: string, now: Date): Promise<string | null> {
     const res = await fetchFn(`${raw}/${path}?t=${now.getTime()}`, { cache: 'no-store' });
@@ -80,8 +88,10 @@ export function createPoller(opts: {
   }
 
   async function pollRaw(now: Date) {
-    const s = await getRaw(`${STATUS_BRANCH}/status.json`, now);
-    status = s;
+    if (!external) status = await getRaw(`${STATUS_BRANCH}/status.json`, now);
+    if (now.getTime() < nextPlanAt) return;
+    nextPlanAt = now.getTime() + PLAN_INTERVAL_MS;
+    const s = status;
     let plan = DEFAULT_PLAN;
     try {
       const p = s ? (JSON.parse(s) as { activePlan?: unknown }).activePlan : undefined;
@@ -116,6 +126,7 @@ export function createPoller(opts: {
         }
       };
       await guard(() => pollRaw(now));
+      rawFailed = limited || failed;
       if (now.getTime() >= nextApiAt) {
         const before = nextApiAt;
         await guard(() => pollApi());
@@ -125,9 +136,40 @@ export function createPoller(opts: {
       opts.onView(deriveView({ status, planMd, openPrs, ci, events }, now), { delayed });
     },
     nextDelayMs() {
-      return delayed ? DELAYED_INTERVAL_MS : RAW_INTERVAL_MS;
+      return rawFailed ? DELAYED_INTERVAL_MS : RAW_INTERVAL_MS;
+    },
+    setExternalStatus(raw, now = new Date()) {
+      external = raw !== null;
+      if (raw === null) return;
+      status = raw;
+      opts.onView(deriveView({ status, planMd, openPrs, ci, events }, now), { delayed });
     },
   };
+}
+
+/** Loop polling: jalan cuma selama tab kelihatan; tab dibuka lagi → langsung fetch. */
+export function startPolling(
+  poller: Poller,
+  env: { isHidden(): boolean; onVisibility(cb: () => void): void; setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void },
+): void {
+  let timer: unknown;
+  let busy = false;
+  const run = async () => {
+    env.clearTimeout(timer);
+    if (env.isHidden() || busy) return;
+    busy = true;
+    try {
+      await poller.tick();
+    } finally {
+      busy = false;
+    }
+    if (!env.isHidden()) timer = env.setTimeout(run, poller.nextDelayMs());
+  };
+  env.onVisibility(() => {
+    if (env.isHidden()) env.clearTimeout(timer);
+    else void run();
+  });
+  void run();
 }
 
 export function ciFromCheckRuns(body: unknown): CiState {

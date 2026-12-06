@@ -13,12 +13,15 @@ export interface Kit {
   geo(g: THREE.BufferGeometry, color: number, m: THREE.Matrix4): void;
   /** Jalankan fn dengan transform lokal (posisi + rotasi Y). */
   at(x: number, y: number, z: number, ry: number, fn: () => void): void;
-  /** Gabungkan & tambahkan ke parent. Balikin jumlah mesh yang dibuat. */
-  flush(parent: THREE.Object3D): number;
+  /** Gabungkan semua jadi 1 mesh (warna per-vertex) & tambahkan ke parent. Balikin mesh-nya (null kalau kosong). */
+  flush(parent: THREE.Object3D, material?: THREE.Material): THREE.Mesh | null;
+  /** Gabungkan semua jadi 1 geometri tanpa bikin mesh (buat dirakit lagi, mis. skinned chibi). */
+  take(): THREE.BufferGeometry | null;
 }
 
 export function createKit(): Kit {
-  const buckets = new Map<number, THREE.BufferGeometry[]>();
+  const parts: THREE.BufferGeometry[] = [];
+  const col = new THREE.Color();
   const stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   const top = () => stack[stack.length - 1];
   const tmp = new THREE.Matrix4();
@@ -32,9 +35,12 @@ export function createKit(): Kit {
     if (geo !== g) g.dispose();
     geo.deleteAttribute('uv');
     geo.applyMatrix4(tmp.multiplyMatrices(top(), local));
-    const list = buckets.get(color) ?? [];
-    list.push(geo);
-    buckets.set(color, list);
+    col.setHex(color, THREE.SRGBColorSpace);
+    const n = geo.getAttribute('position').count;
+    const c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.set([col.r, col.g, col.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    parts.push(geo);
   };
   const local = (x: number, y: number, z: number, ry = 0, sx = 1, sy = 1, sz = 1) =>
     new THREE.Matrix4().compose(p.set(x, y, z), q.setFromAxisAngle(up, ry), s.set(sx, sy, sz));
@@ -60,21 +66,20 @@ export function createKit(): Kit {
         stack.pop();
       }
     },
-    flush(parent) {
-      let n = 0;
-      for (const [color, list] of buckets) {
-        const merged = mergeGeometries(list, false);
-        for (const g of list) g.dispose();
-        if (!merged) continue;
-        merged.computeBoundingSphere();
-        const mesh = new THREE.Mesh(merged, toon(color));
-        mesh.matrixAutoUpdate = false;
-        mesh.updateMatrix();
-        parent.add(mesh);
-        n++;
-      }
-      buckets.clear();
-      return n;
+    take() {
+      if (!parts.length) return null;
+      const merged = mergeGeometries(parts, false);
+      for (const g of parts) g.dispose();
+      parts.length = 0;
+      return merged;
+    },
+    flush(parent, material) {
+      const merged = kit.take();
+      if (!merged) return null;
+      merged.computeBoundingSphere();
+      const mesh = new THREE.Mesh(merged, material ?? toon(0xffffff, { vertexColors: true }));
+      parent.add(mesh);
+      return mesh;
     },
   };
   return kit;

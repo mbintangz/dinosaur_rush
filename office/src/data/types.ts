@@ -37,10 +37,10 @@ export interface OfficeView {
 }
 
 export const ROLE_INFO: Record<RoleId, { name: string; title: string; accent: string }> = {
-  aizen: { name: 'Aizen', title: 'Scrum Master', accent: '#8e5cd9' },
-  rukia: { name: 'Rukia', title: 'Solution Architect', accent: '#6fc3f0' },
+  aizen: { name: 'Aizen', title: 'Scrum Master', accent: '#6b4fa3' },
+  rukia: { name: 'Rukia', title: 'Solution Architect', accent: '#7cc0e8' },
   ichigo: { name: 'Ichigo', title: 'Game Developer', accent: '#e8453c' },
-  urahara: { name: 'Urahara', title: 'QA', accent: '#4caf50' },
-  ulqiorra: { name: 'Ulqiorra', title: 'DevOps', accent: '#2bb5a8' },
-  inoue: { name: 'Inoue', title: 'Tech Writer', accent: '#f4c430' },
+  urahara: { name: 'Urahara', title: 'QA', accent: '#7a8f3a' },
+  ulqiorra: { name: 'Ulqiorra', title: 'DevOps', accent: '#1f8f86' },
+  inoue: { name: 'Inoue', title: 'Tech Writer', accent: '#f2c230' },
 };

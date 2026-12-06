@@ -1,27 +1,41 @@
+import * as THREE from 'three';
 import { isDaytime } from './data/derive';
-import { createPoller, type PollMeta } from './data/github';
+import { createPoller, startPolling, type PollMeta } from './data/github';
+import { pickGreeting } from './data/greetings';
+import { planAgents, type AgentPlan } from './data/idle';
+import { createRealtime, RT_URL } from './data/realtime';
+import { createSkinStore } from './data/skinStore';
+import { ROLES, type AgentState, type OfficeView, type RoleId } from './data/types';
 import { createOffice, type Theme } from './scene/office';
 import { createPanels, wibTime } from './ui/panels';
-import type { OfficeView } from './data/types';
+import { createSkinPanel } from './ui/skinPanel';
 
+const params = new URLSearchParams(location.search);
+const demo = params.get('demo') === '1';
 const sceneEl = document.querySelector<HTMLElement>('#scene')!;
-const office = createOffice(sceneEl, sceneEl.querySelector('canvas')!);
+const perf = document.querySelector<HTMLElement>('#perf')!;
+perf.hidden = params.get('stats') !== '1';
+const office = createOffice(sceneEl, sceneEl.querySelector('canvas')!, { quality: params.get('quality'), stats: perf.hidden ? null : perf });
 const panels = createPanels(document.querySelector('#stats')!, document.querySelector('#panel')!);
 const live = document.querySelector<HTMLElement>('#live')!;
+const src = document.querySelector<HTMLElement>('#src')!;
 const clock = document.querySelector<HTMLElement>('#clock')!;
 const themeSel = document.querySelector<HTMLSelectElement>('#theme')!;
 
-// ---- tema ----
+// ---- tema (siang/malam ikut jam WIB, crossfade 2 dtk) ----
 const THEME_KEY = 'office-theme';
 themeSel.value = localStorage.getItem(THEME_KEY) ?? 'auto';
+let night = false;
 let currentTheme: Theme | null = null;
 function applyTheme() {
   const pick = themeSel.value;
   const theme: Theme = pick === 'day' || pick === 'night' ? pick : isDaytime(new Date()) ? 'day' : 'night';
   if (theme === currentTheme) return;
+  const first = currentTheme === null;
   currentTheme = theme;
-  document.documentElement.classList.toggle('night', theme === 'night');
-  office.setTheme(theme);
+  night = theme === 'night';
+  document.documentElement.classList.toggle('night', night);
+  office.setTheme(theme, first ? 0 : 2);
 }
 themeSel.addEventListener('change', () => {
   localStorage.setItem(THEME_KEY, themeSel.value);
@@ -29,44 +43,102 @@ themeSel.addEventListener('change', () => {
 });
 applyTheme();
 
-const tickClock = () => {
-  clock.textContent = wibTime(new Date());
-  applyTheme();
-};
-tickClock();
-setInterval(tickClock, 15_000);
+// ---- skin lokal ----
+const skinStore = createSkinStore(typeof indexedDB === 'undefined' ? undefined : indexedDB);
+const loader = new THREE.TextureLoader();
+const skinPanel = createSkinPanel(document.querySelector('#skins')!, skinStore, (role, blob) => {
+  if (!blob) return office.agents.setSkin(role, null);
+  const url = URL.createObjectURL(blob);
+  loader.load(
+    url,
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      office.agents.setSkin(role, tex);
+      URL.revokeObjectURL(url);
+      rerender();
+    },
+    undefined,
+    () => office.agents.setSkin(role, null), // gagal dimuat → chibi
+  );
+});
+document.querySelector('#skinBtn')!.addEventListener('click', () => skinPanel.open());
+void skinPanel.load();
 
 // ---- data ----
-// ?demo=1 menampilkan contoh status (buat cek tampilan tanpa nunggu agent nulis status).
-const params = new URLSearchParams(location.search);
 let lastView: { v: OfficeView; meta: PollMeta } | null = null;
+let plans: Partial<Record<RoleId, AgentPlan>> = {};
+let rtOn = false;
+const rerender = () => lastView && panels.render(lastView.v, lastView.meta, new Date(), { plans, thumb: skinPanel.thumb });
 const render = (v: OfficeView, meta: PollMeta) => {
   lastView = { v, meta };
   office.setView(v);
-  panels.render(v, meta, new Date());
+  replan();
+  rerender();
   live.textContent = meta.delayed ? '🟠 data tertunda' : `🟢 Live · ${wibTime(new Date())}`;
 };
+const showSource = () => {
+  src.textContent = rtOn ? '🟢 Realtime' : '🟡 GitHub (bisa telat 5 mnt) ⓘ';
+  src.title = rtOn ? 'Status langsung dari database realtime' : 'Status dari GitHub · bisa telat sampai 5 menit karena cache GitHub';
+};
 
-const poller = createPoller({
-  owner: 'mbintangz',
-  repo: 'dinosaur_rush',
-  fetchFn: params.get('demo') === '1' ? demoFetch : undefined,
-  onView: render,
+const poller = createPoller({ owner: 'mbintangz', repo: 'dinosaur_rush', fetchFn: demo ? demoFetch : undefined, onView: render });
+startPolling(poller, {
+  isHidden: () => document.hidden,
+  onVisibility: (cb) => document.addEventListener('visibilitychange', cb),
+  setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+  clearTimeout: (id) => window.clearTimeout(id as number),
 });
-
-let timer: number | undefined;
-async function run() {
-  clearTimeout(timer);
-  await poller.tick();
-  if (!document.hidden) timer = window.setTimeout(run, poller.nextDelayMs());
+// realtime Firebase (≤ 5 dtk); error berulang → balik ke GitHub tiap 5 dtk
+if (!demo && params.get('rt') !== '0') {
+  const rt = createRealtime(RT_URL, typeof EventSource === 'undefined' ? undefined : EventSource, (raw) => {
+    rtOn = true;
+    showSource();
+    poller.setExternalStatus(raw);
+  }, () => {
+    rtOn = false;
+    showSource();
+    poller.setExternalStatus(null);
+  });
+  rtOn = false;
+  void rt;
 }
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) clearTimeout(timer);
-  else run();
+showSource();
+
+// ---- jadwal aktivitas idle (tiap 1 dtk) ----
+const idleSince: Partial<Record<RoleId, number>> = {};
+function replan() {
+  if (!lastView) return;
+  const states = {} as Record<RoleId, AgentState>;
+  for (const r of ROLES) {
+    const a = lastView.v.agents[r];
+    states[r] = a.state;
+    const t = Date.parse(a.since);
+    if (a.state === 'idle' && !Number.isNaN(t)) idleSince[r] = t;
+    else delete idleSince[r];
+  }
+  const next = planAgents(plans, states, new Date(), night, idleSince);
+  const changed = ROLES.some((r) => next[r] !== plans[r]);
+  plans = next;
+  office.setPlans(next);
+  if (changed) rerender();
+}
+setInterval(replan, 1000);
+
+// jam + "x mnt lalu" tiap 5 dtk tanpa fetch ulang
+const tick = () => {
+  clock.textContent = wibTime(new Date());
+  applyTheme();
+  rerender();
+};
+tick();
+setInterval(tick, 5000);
+
+// ---- tap avatar → lambai + sapaan ----
+office.onTap((role) => {
+  const a = office.agents.list[role];
+  const text = pickGreeting(role, a.state, a.lastGreeting, Math.random);
+  office.agents.wave(role, text, Date.now());
 });
-run();
-// perbarui "x mnt lalu" tanpa fetch ulang
-setInterval(() => lastView && panels.render(lastView.v, lastView.meta, new Date()), 60_000);
 
 async function demoFetch(input: RequestInfo | URL): Promise<Response> {
   const url = String(input);

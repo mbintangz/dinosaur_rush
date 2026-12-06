@@ -1,4 +1,5 @@
-import { ROLE_INFO, ROLES, type AgentState, type OfficeView } from '../data/types';
+import { ACTIVITY_LABEL, type Activity, type AgentPlan } from '../data/idle';
+import { ROLE_INFO, ROLES, type AgentState, type OfficeView, type RoleId } from '../data/types';
 import type { PollMeta } from '../data/github';
 
 const STATE_LABEL: Record<AgentState, string> = { kerja: 'Kerja', review: 'Review', nunggu: 'Nunggu kamu', idle: 'Santai' };
@@ -20,13 +21,23 @@ function ago(iso: string, now: Date): string {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export interface Panels {
-  render(v: OfficeView, meta: PollMeta, now: Date): void;
+export interface PanelExtra {
+  readonly plans?: Partial<Record<RoleId, AgentPlan>>;
+  readonly thumb?: (r: RoleId) => string | null;
 }
+
+export interface Panels {
+  render(v: OfficeView, meta: PollMeta, now: Date, extra?: PanelExtra): void;
+}
+
+const hhmm = (iso: string) => {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? '' : wibTime(new Date(t)).replace(' WIB', '');
+};
 
 export function createPanels(stats: HTMLElement, panel: HTMLElement): Panels {
   return {
-    render(v, meta, now) {
+    render(v, meta, now, extra = {}) {
       const sp = v.sprintProgress;
       stats.innerHTML = `
         <div class="stat"><b>${v.activeCount}/6</b><span>Aktif</span></div>
@@ -39,9 +50,14 @@ export function createPanels(stats: HTMLElement, panel: HTMLElement): Panels {
       const cards = ROLES.map((r) => {
         const a = v.agents[r];
         const info = ROLE_INFO[r];
+        const plan = extra.plans?.[r];
+        const act = a.state === 'idle' && plan && plan.activity !== 'desk' ? ` · ${ACTIVITY_LABEL[plan.activity as Activity]}` : '';
+        const thumb = extra.thumb?.(r);
+        const av = thumb ? `<span class="av" style="background-image:url('${thumb}')"></span>` : `<span class="av">${info.name[0]}</span>`;
+        const upd = a.since ? `<span class="upd">update ${hhmm(a.since)}</span>` : '';
         return `<li class="agent ${a.state}" style="--accent:${info.accent}">
-          <div class="who"><b>${info.name}</b><small>${info.title}</small></div>
-          <div class="state"><span class="pill">${STATE_LABEL[a.state]}</span>${a.stale ? '<span class="stale">⏳ mungkin basi</span>' : ''}</div>
+          <div class="who">${av}<b>${info.name}</b><small>${info.title}</small>${upd}</div>
+          <div class="state"><span class="pill">${a.state === 'idle' ? '💤 Idle' : STATE_LABEL[a.state]}${act}</span>${a.stale ? '<span class="stale">⏳ mungkin basi</span>' : ''}</div>
           ${a.task ? `<div class="task">${esc(a.task)}</div>` : ''}
           ${a.since && a.state !== 'idle' ? `<div class="since">sejak ${ago(a.since, now)}</div>` : ''}
         </li>`;

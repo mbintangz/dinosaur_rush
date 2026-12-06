@@ -226,20 +226,15 @@ export function poster(kind: 'land' | 'dirt' | 'forest'): THREE.CanvasTexture {
   });
 }
 
-/** Papan nama neon "DINOSAUR RUSH" (logo game sendiri). */
-export function neonSign(): THREE.CanvasTexture {
-  return canvasTex(512, 128, (g) => {
-    g.clearRect(0, 0, 512, 128);
-    g.font = '900 64px system-ui, sans-serif';
+/** Papan nama lobby: tulisan biasa "Tangbin Gamehouse" (permintaan tangbin, tanpa neon). */
+export function nameSign(): THREE.CanvasTexture {
+  return canvasTex(512, 96, (g) => {
+    g.fillStyle = '#3b2a1e';
+    g.fillRect(0, 0, 512, 96);
+    g.font = '800 54px system-ui, sans-serif';
     g.textAlign = 'center';
-    g.shadowColor = '#7dffb0';
-    g.shadowBlur = 18;
-    g.fillStyle = '#c8ffe0';
-    g.fillText('DINOSAUR RUSH', 256, 86);
-    g.shadowBlur = 0;
-    g.lineWidth = 2;
-    g.strokeStyle = '#3ddc84';
-    g.strokeText('DINOSAUR RUSH', 256, 86);
+    g.fillStyle = '#f6e7c8';
+    g.fillText('Tangbin Gamehouse', 256, 66);
   });
 }
 
