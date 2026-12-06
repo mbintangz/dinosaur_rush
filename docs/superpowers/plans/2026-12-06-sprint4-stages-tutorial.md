@@ -33,6 +33,9 @@
   5. meter set to 100, `block` row in all lanes but one replaced by `block` in lane 1 + `low` lanes 0,2 → "Bar penuh! Tahan layar buat jurus spesial!" (`sa`)
   6. empty stretch with dust cloud shown briefly → "Di Wave 3 awan meteor ngejar. Jangan sampai nabrak!" (no input; 3 s), then finish → overlay "Siap! Pilih stage pertamamu" and set `dr.tutorialDone = 1`.
   - Hits in tutorial show the hit FX but never reduce hearts; a wrong input does not advance the step.
+  - **Hold point (Ichigo's deviation, approved by Rukia):** while the step is unsatisfied the dino is held 3 u before the step's obstacle (0.25× alone would still reach it). A correct input that arrives early (jump/duck/ba/sa) is buffered and auto-executed at the hold point, so an early swipe never fails the step.
+  - **All-lane placement (approved):** the `jump`, `duck` and `ba` step obstacles are placed in all 3 lanes, so whichever lane the player chose in step 1 still meets them.
+  - Debug params: `?stage=<id>` skips the selects, `?debug=1` shows tutorial/step state.
 - **Themes** (render only; chunky stylized, bright, original):
   - **land**: sky `#8fd3ff`, grass `#6cc04a`; every ~120 u the track crosses a shallow river (blue strip + wooden log bridge texture on the track); decor: round bushes, ferns, small hills; obstacle skins: grey boulder (`block`), fallen log (`low`), vine arch (`high`), mossy rock pile (`rock`).
   - **dirt**: sky `#ffd59a`, sand `#e8c27a`; mud-lake strips (brown, glossy, bubbling decor) every ~150 u; decor: cycads, dunes, sun-bleached rocks; skins: sandstone pillar, dead trunk, hanging rope-vine, cracked clay pile.
@@ -95,7 +98,8 @@ test('createGame(…, "dirt") uses dirt length and same track on retry', () => {
 
 - [ ] **Step 1: Write failing tests**
 ```ts
-test('slows to 0.25 near the first step and waits forever without input', () => { /* createGame(1, undefined, 'bronto', 'tutorial'); step 10 s of real time with no commands → tutorial.step === 0, timeScale === 0.25, hearts === 3, status 'running' */ });
+test('slows to 0.25 near the first step and holds 3u before it without input', () => { /* createGame(1, undefined, 'bronto', 'tutorial'); step 10 s of real time with no commands → tutorial.step === 0, timeScale === 0.25, distance === stepZ[0] − 3, hearts === 3, status 'running' */ });
+test('early correct input is buffered and fires at the hold point', () => { /* at step 1 (jump) send 'jump' 10 u before the obstacle → no jump yet; at hold point jump starts; low obstacle cleared, tutorialStepDone emitted */ });
 test('wrong input does not advance; right input does', () => { /* at step 0 send 'jump' → step still 0; send 'left' → tutorialStepDone emitted, timeScale 1 */ });
 test('hits never cost hearts in tutorial', () => { /* build tutorial state with tutorial.timeScale 1 and step 0 marked satisfied, player in the block's lane; run 2 s → a 'hit' event is emitted, hearts === 3 */ });
 test('sa step sets meter to 100 so hold works', () => { /* advance to step 4 → player.meter === 100 when its prompt fires */ });
