@@ -9,28 +9,27 @@ import { createDanger } from './danger';
 import { createDust } from './dust';
 import { toon } from './materials';
 import { createObstacleView } from './obstacles';
+import { createDecor } from './decor';
+import { THEMES, type Theme, type ThemeId } from './themes';
 
-const SKY = 0x8fd3ff;
 const TRACK_WIDTH = 6.6;
 const GROUND_LEN = 140;
 const STRIPE_PERIOD = 4; // unit dunia per satu pola garis
-const DECOR_SPACING = 9;
-const DECOR_COUNT = 16;
 /** Target FOV horizontal supaya 3 lane selalu kelihatan di layar portrait. */
 const TARGET_HFOV_DEG = 58;
 const FAST_FALL_SECS = 0.08;
 
-function stripeTexture(): THREE.CanvasTexture {
+function stripeTexture(t: Theme['track']): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 64;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#d9b77a';
+  g.fillStyle = t.a;
   g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#cba565';
+  g.fillStyle = t.b;
   g.fillRect(0, 0, 64, 32);
   // garis pembatas lane
-  g.fillStyle = '#f3e1b0';
+  g.fillStyle = t.line;
   for (const x of [20, 43]) g.fillRect(x, 0, 2, 64);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -38,24 +37,6 @@ function stripeTexture(): THREE.CanvasTexture {
   tex.repeat.set(1, GROUND_LEN / STRIPE_PERIOD);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
-}
-
-function buildTree(rnd: number): THREE.Object3D {
-  const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.4, 6), toon(0x7a5230));
-  trunk.position.y = 0.7;
-  g.add(trunk);
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(1 + rnd * 0.5, 2.4, 7), toon(rnd > 0.5 ? 0x3fa34d : 0x2f8a3e));
-  crown.position.y = 2.4;
-  g.add(crown);
-  return g;
-}
-
-function buildFern(): THREE.Object3D {
-  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 0), toon(0x58b84a));
-  m.scale.set(1.3, 0.7, 1.3);
-  m.position.y = 0.3;
-  return m;
 }
 
 function buildFinish(): THREE.Object3D {
@@ -101,49 +82,46 @@ export interface SceneView {
   reset(): void;
   /** Lanjut dari state hasil retry wave (posisi dino, efek bahaya langsung pas). */
   resetTo(s: GameState): void;
+  /** Ganti tema stage (dekor & skin lama di-dispose). */
+  setTheme(id: ThemeId): void;
+  /** Buat debug/QA: jumlah geometry & texture di GPU. */
+  memory(): { geometries: number; textures: number };
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneView {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(SKY);
+  let theme: Theme = THEMES.land;
+  renderer.setClearColor(theme.sky);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(SKY, 35, 75);
+  const fog = new THREE.Fog(theme.fog, theme.fogNear, theme.fogFar);
+  scene.fog = fog;
 
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 120);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x6a8f3a, 1.4));
+  const hemi = new THREE.HemisphereLight(0xffffff, theme.bounce, 1.4);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(4, 10, 3);
   scene.add(sun);
 
   // Tanah: rumput lebar + jalur tanah bergaris yang teksturnya digeser sesuai jarak (biar kerasa lari).
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(80, GROUND_LEN), toon(0x7ccf5a));
+  const grassMat = toon(theme.ground);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(80, GROUND_LEN), grassMat);
   grass.rotation.x = -Math.PI / 2;
-  grass.position.set(0, -0.01, -GROUND_LEN / 2 + 10);
+  grass.position.set(0, -0.03, -GROUND_LEN / 2 + 10);
   scene.add(grass);
 
-  const stripes = stripeTexture();
-  const track = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH, GROUND_LEN), toon(0xffffff));
-  (track.material as THREE.MeshToonMaterial).map = stripes;
+  let stripes = stripeTexture(theme.track);
+  const trackMat = toon(0xffffff);
+  trackMat.map = stripes;
+  const track = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH, GROUND_LEN), trackMat);
   track.rotation.x = -Math.PI / 2;
   track.position.set(0, 0, -GROUND_LEN / 2 + 10);
   scene.add(track);
 
-  // Dekorasi pinggir jalur, di-recycle (modulo) biar hemat.
-  const decor: { obj: THREE.Object3D; baseZ: number }[] = [];
-  for (let i = 0; i < DECOR_COUNT; i++) {
-    for (const side of [-1, 1]) {
-      const r = ((i * 7 + (side > 0 ? 3 : 0)) % 10) / 10;
-      const obj = r > 0.3 ? buildTree(r) : buildFern();
-      obj.position.x = side * (TRACK_WIDTH / 2 + 1.6 + r * 3);
-      obj.rotation.y = r * 6;
-      scene.add(obj);
-      decor.push({ obj, baseZ: i * DECOR_SPACING + r * 4 });
-    }
-  }
-  const decorLoop = DECOR_COUNT * DECOR_SPACING;
+  let decor = createDecor(scene, theme);
 
   const finish = buildFinish();
   scene.add(finish);
@@ -152,9 +130,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   let dino: DinoView = createDino(dinoId);
   scene.add(dino.group);
 
-  const obstacles = createObstacleView(scene);
+  let obstacles = createObstacleView(scene, theme.skins);
   const fx = createFx(scene);
-  const danger = createDanger(scene, renderer, scene.fog as THREE.Fog);
+  const danger = createDanger(scene, renderer, fog);
+  danger.setBase(theme.sky, theme.fog);
   const dust = createDust(scene);
   let lastDistance = 0;
   let dustT = 0;
@@ -213,6 +192,26 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       fx.clear();
       danger.snap(st.wave === 2 ? 1 : 0);
     },
+    setTheme(id) {
+      if (id === theme.id) return;
+      theme = THEMES[id];
+      decor.dispose();
+      decor = createDecor(scene, theme);
+      obstacles.dispose();
+      obstacles = createObstacleView(scene, theme.skins);
+      stripes.dispose();
+      stripes = stripeTexture(theme.track);
+      trackMat.map = stripes;
+      trackMat.needsUpdate = true;
+      grassMat.color.setHex(theme.ground);
+      hemi.groundColor.setHex(theme.bounce);
+      fog.near = theme.fogNear;
+      fog.far = theme.fogFar;
+      danger.setBase(theme.sky, theme.fog);
+    },
+    memory() {
+      return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures };
+    },
     render(s, dt) {
       clock += dt;
       const p = s.player;
@@ -255,10 +254,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
       stripes.offset.y = s.distance / STRIPE_PERIOD;
 
-      for (const d of decor) {
-        const z = (((d.baseZ - s.distance) % decorLoop) + decorLoop) % decorLoop;
-        d.obj.position.z = -(z - 10);
-      }
+      decor.update(s.distance);
 
       finish.position.z = -(s.stageLength - s.distance);
       finish.visible = s.stageLength - s.distance < 80;

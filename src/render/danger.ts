@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { toon } from './materials';
 
-const SKY = new THREE.Color(0x8fd3ff);
 const SKY_DANGER = new THREE.Color(0xff6a3d);
 const FOG_DANGER = new THREE.Color(0xc2452d);
 const METEORS = 8;
@@ -13,6 +12,8 @@ export interface Danger {
   /** Langsung set tanpa transisi (restart). */
   snap(t: number): void;
   update(dt: number): void;
+  /** Warna langit & kabut tema (titik awal lerp ke merah). */
+  setBase(sky: number, fog: number): void;
 }
 
 /** Langit & kabut jadi oranye-merah + meteor lewat di langit (dekor, di-pool). */
@@ -21,6 +22,8 @@ export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, 
   let target = 0;
   const sky = new THREE.Color();
   const fogCol = new THREE.Color();
+  const baseSky = new THREE.Color(0x8fd3ff);
+  const baseFog = new THREE.Color(0x8fd3ff);
 
   const rockMat = toon(0x5a4036);
   const fireMat = new THREE.MeshBasicMaterial({ color: 0xffb03a, transparent: true, opacity: 0.85 });
@@ -39,13 +42,18 @@ export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, 
   let spawnT = 0;
 
   const apply = () => {
-    sky.copy(SKY).lerp(SKY_DANGER, level);
-    fogCol.copy(SKY).lerp(FOG_DANGER, level);
+    sky.copy(baseSky).lerp(SKY_DANGER, level);
+    fogCol.copy(baseFog).lerp(FOG_DANGER, level);
     renderer.setClearColor(sky);
     fog.color.copy(fogCol);
   };
 
   return {
+    setBase(skyHex, fogHex) {
+      baseSky.setHex(skyHex);
+      baseFog.setHex(fogHex);
+      apply();
+    },
     setLevel(t) {
       target = t;
     },
