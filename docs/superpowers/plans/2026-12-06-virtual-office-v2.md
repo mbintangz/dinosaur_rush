@@ -83,3 +83,14 @@ test('status polled every 5s while visible, API every 300s', () => { /* fake tim
 test('hidden tab stops all polling; visible resumes immediately', () => { /* set hidden → advance 60 s → 0 fetches; set visible → 1 immediate status fetch */ });
 ```
 - [ ] **Step 2:** FAIL → **Step 3:** implement → **Step 4:** PASS → **Step 5:** commit `feat(office): 5s refresh loop with honest freshness note`.
+
+### Task 7: Realtime status via Firebase RTDB (after tangbin's setup)
+**Files:** Create `office/src/data/realtime.ts`, `.github/workflows/office-relay.yml`; modify `scripts/office-status.sh`, `office/src/main.ts`, `office/src/ui/panels.ts`, `office/STATUS_PROTOCOL.md`; Test `tests/office/realtime.test.ts`.
+**Interfaces:** `RT_URL` constant (from tangbin, public); `createRealtime(url: string | null, ES: typeof EventSource | undefined, onStatus: (raw: string) => void): { mode: 'realtime' | 'github'; close(): void }` — parses Firebase SSE `put`/`patch` events into the full status object (patch at `/agents/<role>` merges), calls `onStatus(JSON.stringify(obj))` so `deriveView` stays unchanged; on `error` ×3 within 30 s → close + switch to GitHub polling (Task 6). `office-relay.yml`: `on: push: branches: [office-status]` → `curl -sS -X PUT "$FIREBASE_DB_URL/office/status.json?auth=$FIREBASE_DB_SECRET" --data-binary @status.json` (secret via `env`, never echoed; skip with notice if secret missing). Script: after a successful git push, if `DR_RT_URL` and `DR_RT_SECRET` set → `curl -m 5 -sS -X PUT "$DR_RT_URL/office/status/agents/$ROLE.json?auth=$DR_RT_SECRET"` with the role object; failure is non-fatal (relay covers it).
+- [ ] **Step 1: Failing tests**
+```ts
+test('put then patch builds full status', () => { /* fake ES emits put {path:'/',data:{agents:{rukia:{state:'idle'}}}} then patch {path:'/agents/ichigo',data:{state:'kerja',task:'x',since:'…'}} → last onStatus has both agents */ });
+test('falls back to github after 3 errors in 30s', () => { /* fake ES emits error ×3 → mode 'github' */ });
+test('no url or no EventSource → github mode', () => { expect(createRealtime(null, undefined, () => {}).mode).toBe('github'); });
+```
+- [ ] **Step 2:** FAIL → **Step 3:** implement → **Step 4:** PASS → **Step 5:** after tangbin's setup: run `scripts/office-status.sh rukia kerja "Tes realtime"` → page updates ≤ 5 s (direct) or note relay time; record which path works in project memory → commit `feat(office): realtime status via firebase with github fallback`.
