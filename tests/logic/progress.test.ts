@@ -74,3 +74,28 @@ test('save round-trips', () => {
   writeSave(kv, s);
   expect(loadSave(kv)).toEqual(s);
 });
+
+test('old S5 save without settings loads with defaults', () => {
+  const s = loadSave(
+    memKV({
+      'dr.save.v1': JSON.stringify({
+        version: 1,
+        stars: { land: [false, false, false, false, false], dirt: [false, false, false, false, false], forest: [false, false, false, false, false] },
+        tutorialDone: false,
+        lastDino: 'bronto',
+        bestEggs: { land: 0, dirt: 0, forest: 0 },
+      }),
+    }),
+  );
+  expect(s.settings).toEqual({ music: true, sfx: true, quality: 'auto' });
+});
+
+test('settings round-trip and keep stars', () => {
+  const kv = memKV();
+  let s = applyResult(loadSave(kv), 'land', [true, false, false, false, false], 3).save;
+  s = { ...s, settings: { music: false, sfx: true, quality: 'auto', tier: 'mid' } };
+  writeSave(kv, s);
+  const back = loadSave(kv);
+  expect(back.settings).toEqual({ music: false, sfx: true, quality: 'auto', tier: 'mid' });
+  expect(back.stars.land[0]).toBe(true);
+});

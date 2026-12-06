@@ -18,6 +18,8 @@ function puffTexture(): THREE.CanvasTexture {
 
 export interface Dust {
   update(gap: number | null, dt: number): void;
+  /** Batas jumlah gumpalan debu (tier kualitas). */
+  setLimit(n: number): void;
 }
 
 /**
@@ -34,14 +36,18 @@ export function createDust(scene: THREE.Scene): Dust {
     return { s, x: -5 + (i % 8) * 1.45, y: 0.4 + Math.floor(i / 8) * 0.9, phase: i * 1.7, size: 1.7 + (i % 3) * 0.4 };
   });
   let t = 0;
+  let limit = PUFFS;
 
   return {
+    setLimit(n) {
+      limit = Math.min(PUFFS, n);
+    },
     update(gap, dt) {
       t += dt;
       const show = gap !== null;
       const z = show ? 1.2 + (gap / CHASER.maxGap) * 7 : 0;
-      for (const p of puffs) {
-        p.s.visible = show;
+      for (const [i, p] of puffs.entries()) {
+        p.s.visible = show && i < limit;
         if (!show) continue;
         const wob = Math.sin(t * 2.2 + p.phase);
         p.s.position.set(p.x + wob * 0.3, p.y + Math.abs(wob) * 0.4, z + Math.cos(t * 1.7 + p.phase) * 0.5);

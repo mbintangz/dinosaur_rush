@@ -1,0 +1,141 @@
+{
+ "version": 1,
+ "files": [
+  {
+   "file": "dino_bronto.glb",
+   "kind": "dino",
+   "triangles": 3372,
+   "clips": [
+    "idle",
+    "run",
+    "jump",
+    "duck",
+    "ba",
+    "sa",
+    "hit"
+   ],
+   "bytes": 212496
+  },
+  {
+   "file": "dino_stego.glb",
+   "kind": "dino",
+   "triangles": 2028,
+   "clips": [
+    "idle",
+    "run",
+    "jump",
+    "duck",
+    "ba",
+    "sa",
+    "hit"
+   ],
+   "bytes": 142400
+  },
+  {
+   "file": "dino_trex.glb",
+   "kind": "dino",
+   "triangles": 1908,
+   "clips": [
+    "idle",
+    "run",
+    "jump",
+    "duck",
+    "ba",
+    "sa",
+    "hit"
+   ],
+   "bytes": 125188
+  },
+  {
+   "file": "egg.glb",
+   "kind": "egg",
+   "triangles": 168,
+   "clips": [],
+   "bytes": 6060
+  },
+  {
+   "file": "obs_dirt_block.glb",
+   "kind": "obstacle",
+   "triangles": 36,
+   "clips": [],
+   "bytes": 6116
+  },
+  {
+   "file": "obs_dirt_high.glb",
+   "kind": "obstacle",
+   "triangles": 352,
+   "clips": [],
+   "bytes": 30668
+  },
+  {
+   "file": "obs_dirt_low.glb",
+   "kind": "obstacle",
+   "triangles": 68,
+   "clips": [],
+   "bytes": 7580
+  },
+  {
+   "file": "obs_dirt_rock.glb",
+   "kind": "obstacle",
+   "triangles": 180,
+   "clips": [],
+   "bytes": 25260
+  },
+  {
+   "file": "obs_forest_block.glb",
+   "kind": "obstacle",
+   "triangles": 126,
+   "clips": [],
+   "bytes": 8704
+  },
+  {
+   "file": "obs_forest_high.glb",
+   "kind": "obstacle",
+   "triangles": 138,
+   "clips": [],
+   "bytes": 20816
+  },
+  {
+   "file": "obs_forest_low.glb",
+   "kind": "obstacle",
+   "triangles": 204,
+   "clips": [],
+   "bytes": 11904
+  },
+  {
+   "file": "obs_forest_rock.glb",
+   "kind": "obstacle",
+   "triangles": 544,
+   "clips": [],
+   "bytes": 48196
+  },
+  {
+   "file": "obs_land_block.glb",
+   "kind": "obstacle",
+   "triangles": 72,
+   "clips": [],
+   "bytes": 9460
+  },
+  {
+   "file": "obs_land_high.glb",
+   "kind": "obstacle",
+   "triangles": 124,
+   "clips": [],
+   "bytes": 16152
+  },
+  {
+   "file": "obs_land_low.glb",
+   "kind": "obstacle",
+   "triangles": 72,
+   "clips": [],
+   "bytes": 7332
+  },
+  {
+   "file": "obs_land_rock.glb",
+   "kind": "obstacle",
+   "triangles": 388,
+   "clips": [],
+   "bytes": 37148
+  }
+ ]
+}
