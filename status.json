@@ -1,0 +1,36 @@
+{
+  "updatedAt": "2026-12-06T14:25:57Z",
+  "activePlan": "docs/superpowers/plans/2026-12-06-sprint1-core-runner.md",
+  "agents": {
+    "aizen": {
+      "state": "idle",
+      "task": "",
+      "since": "2026-12-06T14:25:57Z"
+    },
+    "rukia": {
+      "state": "idle",
+      "task": "",
+      "since": "2026-12-06T14:25:57Z"
+    },
+    "ichigo": {
+      "state": "idle",
+      "task": "",
+      "since": "2026-12-06T14:25:57Z"
+    },
+    "urahara": {
+      "state": "idle",
+      "task": "",
+      "since": "2026-12-06T14:25:57Z"
+    },
+    "ulqiorra": {
+      "state": "idle",
+      "task": "",
+      "since": "2026-12-06T14:25:57Z"
+    },
+    "inoue": {
+      "state": "idle",
+      "task": "",
+      "since": "2026-12-06T14:25:57Z"
+    }
+  }
+}
