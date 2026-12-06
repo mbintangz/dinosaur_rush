@@ -45,7 +45,7 @@ Jangan push langsung ke `development` atau `production`.
 
 | Workflow | Kapan jalan | Ngapain |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | Tiap PR ke `development` / `production`, tiap push ke `development` (bisa juga manual) | Job `quality`: lint, typecheck, unit test + coverage (ringkasan di tab Summary), build. Job `e2e`: Playwright buka build di emulasi Pixel 7, masuk lewat peta stage → pilih dino → "Gas!", plus cek prompt pertama tutorial muncul. Gagal kalau ada error JS atau file 404. Job `ci-ok`: ijo cuma kalau dua job itu ijo |
+| [`ci.yml`](.github/workflows/ci.yml) | Tiap PR ke `development` / `production`, tiap push ke `development` (bisa juga manual) | Job `quality`: lint, typecheck, unit test + coverage (ringkasan di tab Summary), build, budget ukuran JS (`npm run size`, gzip ≤ 400 KB). Job `e2e`: Playwright buka build di emulasi Pixel 7, masuk lewat peta stage → pilih dino → "Gas!", plus cek prompt pertama tutorial muncul. Gagal kalau ada error JS atau file 404. Job `ci-ok`: ijo cuma kalau dua job itu ijo |
 | [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) | Tiap push ke `development` (termasuk merge PR). Juga dry run di PR yang ngubah workflow ini / `package*.json` / `vite.config.ts` | Lint + test + build, lalu publish `dist/` ke GitHub Pages. Test gagal = nggak deploy. Dry run PR cuma build + upload, nggak deploy |
 | [`dependabot.yml`](.github/dependabot.yml) | Mingguan (npm), bulanan (actions, digabung 1 PR) | Buka PR update dependency ke `development`. `@types/node` major dan TypeScript 7 di-skip dulu |
 
@@ -78,7 +78,7 @@ Ini dari [dokumen desain v1](docs/superpowers/specs/2026-12-06-dinosaur-rush-des
 - **Nggak ada darah / kekerasan realistis.** Yang bisa diserang cuma benda, bukan makhluk hidup.
 - **Original.** Game lain cuma referensi genre, jangan meniru tampilan, aset, atau karakternya.
 - Target **60 fps** di Android kelas menengah, minimal 30 fps. Cek pakai `?fps=1`.
-- Aset (glTF/GLB, OGG/MP3) harus bisa diganti tanpa ubah kode.
+- Aset harus bisa diganti tanpa ubah kode: model 3D = file `.glb` di `public/assets/` dengan nama sesuai kontrak (`src/render/assetContract.ts`), cek pakai `npm run assets:check`. Kalau file model hilang/rusak, game balik ke model bawaan dari kode. Musik & SFX sekarang disintesis dari data not di `src/audio/`, jadi lagu baru = data baru, bukan file audio.
 
 ## Dokumentasi
 
