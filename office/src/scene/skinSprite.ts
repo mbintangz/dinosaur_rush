@@ -4,22 +4,30 @@ import type { Activity } from '../data/idle';
 export type SkinPose = 'walk' | 'kerja' | 'review' | 'nunggu' | 'idle' | 'wave' | 'sit';
 const HEIGHT = 2.3;
 
-/** Skin lokal: billboard selalu menghadap kamera, alas di lantai, rasio gambar dipertahankan, bayangan bulat. */
-export function createSkinSprite(texture: THREE.Texture) {
+/** Kamera iso nunduk ±34°: papan tegak kelihatan lebih pendek, jadi tingginya dikompensasi. */
+const PITCH_FIX = 1 / Math.cos(Math.atan2(0.95, Math.SQRT2));
+const PLANE = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+
+/**
+ * Gambar avatar (skin lokal / chibi original): papan TEGAK yang menghadap kamera (billboard silinder).
+ * Sprite biasa miring ke belakang ngikutin kamera, jadi kepalanya nembus tembok kalau duduk dekat dinding.
+ * Alas di lantai, rasio gambar tetap, bayangan bulat. `group.rotation.y` diatur pemanggil supaya menghadap kamera.
+ */
+export function createSkinSprite(texture: THREE.Texture, ownsTexture = true) {
   const group = new THREE.Group();
   const img = texture.image as { width: number; height: number };
   const aspect = img && img.height ? img.width / img.height : 1;
-  const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.center.set(0.5, 0);
-  sprite.scale.set(HEIGHT * aspect, HEIGHT, 1);
+  const mat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.08, depthWrite: true });
+  const sprite = new THREE.Mesh(PLANE, mat);
+  sprite.scale.set(HEIGHT * aspect, HEIGHT * PITCH_FIX, 1);
   sprite.renderOrder = 3;
+  sprite.userData.cast = false;
   group.add(sprite);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.02;
   group.add(shadow);
-  const base = { x: HEIGHT * aspect, y: HEIGHT };
+  const base = { x: HEIGHT * aspect, y: HEIGHT * PITCH_FIX };
   const deg = Math.PI / 180;
   return {
     group,
@@ -102,12 +110,16 @@ export function createSkinSprite(texture: THREE.Texture) {
         }
       }
       sprite.position.y = y;
-      mat.rotation = rot;
+      sprite.rotation.z = -rot;
       sprite.scale.set(base.x * sx, base.y * sy, 1);
+    },
+    /** Ganti gambar (pose chibi original), rasio sama. */
+    setTexture(tex: THREE.Texture) {
+      if (mat.map !== tex) mat.map = tex;
     },
     dispose() {
       mat.dispose();
-      texture.dispose();
+      if (ownsTexture) texture.dispose();
     },
   };
 }

@@ -24,7 +24,7 @@ export interface Office {
   dispose(): void;
 }
 
-export function createOffice(container: HTMLElement, canvas: HTMLCanvasElement, opts: { quality?: string | null; stats?: HTMLElement | null } = {}): Office {
+export function createOffice(container: HTMLElement, canvas: HTMLCanvasElement, opts: { quality?: string | null; stats?: HTMLElement | null; avatar?: string | null } = {}): Office {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const labels = new CSS2DRenderer();
@@ -34,7 +34,7 @@ export function createOffice(container: HTMLElement, canvas: HTMLCanvasElement, 
   const scene = new THREE.Scene();
   const studio = buildStudio(scene);
   const lighting = createLighting(scene, renderer, studio);
-  const agents = createAgents(scene);
+  const agents = createAgents(scene, { art: opts.avatar !== '3d' });
   const ambient = createAmbient(scene, studio);
   let ci: CiState = 'unknown';
   let ulqState = agents.list.ulqiorra.state;
