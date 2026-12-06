@@ -83,3 +83,14 @@ Tempat di kantor (posisi dibuat builder): **sofa**, **pojok game** (beanbag + TV
 
 - Kalau agent sedang `nunggu`, sapaan diganti menjadi "Bro, gue lagi nunggu jawaban lo nih 🙋".
 - Balon chat memakai HTML overlay (CSS2D) yang mengikuti posisi kepala, font minimal 14 px, lebar maksimal 220 px, dan tidak keluar dari layar (di-clamp ke tepi viewport).
+
+## Refresh tiap 5 detik (permintaan tangbin)
+**Fakta yang dicek (2026-12-06):** `raw.githubusercontent.com` mengirim `cache-control: max-age=300`, dan query cache-busting (`?t=…`) **tidak** menembus cache CDN-nya (tetap `x-cache: HIT`). API GitHub tanpa login dibatasi 60 request/jam per IP, dan respons 304 juga ikut dihitung. Artinya, data dari GitHub **tidak bisa** benar-benar segar tiap 5 detik.
+
+**Keputusan v2 (tanpa setup tambahan):**
+- **Tampilan tetap hidup tiap 5 dtk:** jam, label "x dtk lalu", penjadwal aktivitas idle, dan animasi berjalan terus. Jadi kantor terasa live.
+- **Status agent:** di-poll tiap **5 dtk** dari raw selama tab aktif (`document.visibilityState === 'visible'`). Polling berhenti saat tab disembunyikan dan langsung jalan lagi saat tab dibuka. Ini tidak memakai kuota API. Konsekuensinya, perubahan status bisa terlambat sampai **±5 menit** karena cache CDN GitHub.
+- **PR/CI/journal:** tetap lewat API tiap **5 menit**, supaya kuota 60/jam cukup walau halaman dibuka berjam-jam. Ada backoff kalau kuota habis.
+- **Kejujuran di UI:** header menampilkan "Status dari GitHub · bisa telat sampai 5 menit" (ikon ⓘ). Setiap agent menunjukkan "update hh:mm" dari field `since`.
+
+**Opsi realtime (butuh keputusan tangbin):** pindahkan *hanya* status agent ke layanan realtime gratis (misalnya Firebase Realtime Database atau Supabase). Agent menulis status lewat HTTPS memakai kunci tulis yang disimpan sebagai secret (bukan di repo). Halaman membaca secara publik lewat subscribe, sehingga keterlambatan ≲ 5 dtk. Syaratnya: tangbin membuat akun gratis di layanan itu, dan jaringan agent harus diizinkan mengakses host-nya (belum diverifikasi). Kalau opsi ini dipilih, `scripts/office-status.sh` menulis ke dua tempat (GitHub + realtime), dan halaman memakai realtime dengan fallback ke GitHub.

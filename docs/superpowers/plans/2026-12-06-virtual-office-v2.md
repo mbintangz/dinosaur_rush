@@ -74,3 +74,12 @@ test('set/get/remove roundtrip', async () => { /* use fake-indexeddb-free in-mem
 - [ ] **Step 2:** FAIL → **Step 3:** implement (resize via `createImageBitmap` + `OffscreenCanvas`/canvas → WebP Blob) → **Step 4:** PASS → **Step 5:** Playwright: upload a generic test PNG (repo fixture = simple coloured circle made in the test, **not** any character art) into Ichigo's slot → sprite replaces chibi, all poses + wave work, reload keeps it, "Hapus" restores chibi; network log shows no upload request → commit `feat(office): local browser-only avatar skins`.
 
 Global constraint added: no character art of any kind in repo, tests or fixtures; skins only ever come from the user's own device at runtime.
+
+### Task 6: 5-second refresh loop (GitHub-only baseline)
+**Files:** modify `office/src/data/github.ts` (status poll interval 5 s while visible; PR/CI/events stay 300 s with existing backoff), `office/src/main.ts` (5 s UI tick drives clock, "x dtk lalu", `planAgents`), `office/src/ui/panels.ts` (header note "Status dari GitHub · bisa telat sampai 5 menit" + per-agent "update hh:mm"); Test `tests/office/github.test.ts` additions.
+- [ ] **Step 1: Failing tests**
+```ts
+test('status polled every 5s while visible, API every 300s', () => { /* fake timers + visible → after 60 s: raw status fetched 12×, api endpoints fetched 0× after the first tick */ });
+test('hidden tab stops all polling; visible resumes immediately', () => { /* set hidden → advance 60 s → 0 fetches; set visible → 1 immediate status fetch */ });
+```
+- [ ] **Step 2:** FAIL → **Step 3:** implement → **Step 4:** PASS → **Step 5:** commit `feat(office): 5s refresh loop with honest freshness note`.
