@@ -4,6 +4,7 @@ import { ACTIVITY_LABEL, type Activity, type AgentPlan } from '../data/idle';
 import { DESKS, path, seatOf, SPOTS, type IdleSpot, type Place, type Pt } from '../data/layout';
 import { ROLE_INFO, ROLES, type AgentState, type AgentStatus, type RoleId } from '../data/types';
 import { createChibi, type Chibi } from './chibi';
+import { artPoseOf, artTexture, preloadArt } from './chibiArt';
 import { createSkinSprite, type SkinPose, type SkinSprite } from './skinSprite';
 
 const WALK = 1.2;
@@ -57,6 +58,8 @@ export interface Agent {
   /** disembunyikan karena diganti skin lokal */
   skinned: boolean;
   skin: SkinSprite | null;
+  /** chibi original 2D (default), null = belum kemuat / mode 3D */
+  art: SkinSprite | null;
 }
 
 export interface Agents {
@@ -83,8 +86,13 @@ function placeTarget(role: RoleId, place: Place, slot: number, standAtDesk: bool
 }
 
 const MAX_SAYS = 2;
+/** Label nama di atas kepala: gambar 2D lebih tinggi dari chibi 3D. */
+const LABEL_Y_3D = 2.55;
+const LABEL_Y_ART = 3.0;
 
-export function createAgents(scene: THREE.Scene): Agents {
+export function createAgents(scene: THREE.Scene, opts: { art?: boolean } = {}): Agents {
+  const useArt = opts.art !== false;
+  if (useArt) preloadArt(ROLES);
   const list = {} as Record<RoleId, Agent>;
   const hits: THREE.Mesh[] = [];
   for (const role of ROLES) {
@@ -123,6 +131,7 @@ export function createAgents(scene: THREE.Scene): Agents {
       atSlot: 0,
       skinned: false,
       skin: null,
+      art: null,
     };
   }
 
@@ -215,7 +224,9 @@ export function createAgents(scene: THREE.Scene): Agents {
         a.chibi.group.add(a.skin.group);
       }
       a.skinned = !!tex;
-      a.chibi.body.visible = !tex;
+      a.chibi.labelAnchor.position.y = tex || a.art ? LABEL_Y_ART : LABEL_Y_3D;
+      if (a.art) a.art.group.visible = !tex;
+      a.chibi.body.visible = !tex && !a.art;
     },
     wave(role, text, now) {
       const a = list[role];
@@ -279,14 +290,29 @@ export function createAgents(scene: THREE.Scene): Agents {
         }
         const arrived = a.route.length === 0;
         const act = a.state === 'idle' && a.plan && a.plan.activity !== 'desk' && arrived ? (a.plan.activity as Activity) : null;
+        if (useArt && !a.skin) {
+          const tex = artTexture(role, artPoseOf(a.state, act, walking > 0, a.waveT !== null));
+          if (tex && !a.art) {
+            a.art = createSkinSprite(tex, false);
+            a.chibi.group.add(a.art.group);
+            a.chibi.body.visible = false;
+            a.chibi.labelAnchor.position.y = LABEL_Y_ART;
+          }
+          if (tex && a.art) a.art.setTexture(tex);
+          if (a.art) {
+            const pose: SkinPose = a.waveT !== null ? 'wave' : walking ? 'walk' : a.state === 'idle' ? 'idle' : a.state;
+            a.art.setPose(pose, a.waveT ?? t, act);
+            a.art.group.rotation.y = FACE_CAMERA - g.rotation.y;
+          }
+        }
         if (a.skin) {
           const pose: SkinPose =
             a.waveT !== null ? 'wave' : walking ? 'walk' : a.state === 'idle' ? (arrived && a.target?.seated ? 'sit' : 'idle') : a.state;
           a.skin.setPose(pose, a.waveT ?? t, act);
           // sprite nggak ikut rotasi grup
-          a.skin.group.rotation.y = -g.rotation.y;
+          a.skin.group.rotation.y = FACE_CAMERA - g.rotation.y;
         }
-        if (!a.skin) a.chibi.animate(t, {
+        if (!a.skin && !a.art) a.chibi.animate(t, {
           state: a.state,
           activity: act,
           seated: arrived && !!a.target?.seated,

@@ -15,7 +15,7 @@ const demo = params.get('demo') === '1';
 const sceneEl = document.querySelector<HTMLElement>('#scene')!;
 const perf = document.querySelector<HTMLElement>('#perf')!;
 perf.hidden = params.get('stats') !== '1';
-const office = createOffice(sceneEl, sceneEl.querySelector('canvas')!, { quality: params.get('quality'), stats: perf.hidden ? null : perf });
+const office = createOffice(sceneEl, sceneEl.querySelector('canvas')!, { quality: params.get('quality'), avatar: params.get('avatar'), stats: perf.hidden ? null : perf });
 const panels = createPanels(document.querySelector('#stats')!, document.querySelector('#panel')!);
 const live = document.querySelector<HTMLElement>('#live')!;
 const src = document.querySelector<HTMLElement>('#src')!;

@@ -18,11 +18,11 @@ Seragam bersama: jaket kerja hitam dengan lis warna aksen dan logo dino Dinosaur
 
 | Role | Rambut | Mata | Aksen / lis | Ciri & properti |
 |---|---|---|---|---|
-| Aizen (SM) | coklat tua `#4a2f23`, pendek rapi disisir ke belakang | amber `#d99a2b` | ungu `#6b4fa3` | dasi ungu, papan klip |
+| Aizen (SM) | coklat tua `#4a2f23`, belah samping + poni pendek lembut (tanpa kacamata) | abu tua `#5b6068` | ungu `#6b4fa3` | dasi ungu, papan klip |
 | Rukia (SA) | biru tinta `#1f2a4d`, kuncir kuda tinggi | biru es `#7cc0e8` | biru es `#7cc0e8` | syal tipis, gulungan blueprint |
 | Ichigo (GD) | merah marun `#7a1f2b`, pendek acak | coklat `#6b4a2b` | merah `#e8453c` | headphone di leher, laptop dengan stiker dino |
 | Urahara (QA) | pirang pasir `#d9c08a`, pendek | abu `#7b8794` | hijau zaitun `#7a8f3a` | kupluk rajut mustard, kaca pembesar |
-| Ulqiorra (DevOps) | hitam `#14161c`, undercut | biru tua `#2c4a7a` | teal `#1f8f86` | earbud, tablet dengan lampu CI |
+| Ulqiorra (DevOps) | abu-teal tua `#2f4f57`, undercut, kulit hangat `#ecc29e` | biru tua `#2c4a7a` | teal `#1f8f86` | earbud, tablet dengan lampu CI |
 | Inoue (TW) | coklat kastanye `#7a4a2a`, kepang panjang satu | coklat madu `#a06a3a` | kuning `#f2c230` | pensil di telinga, buku catatan |
 
 ## Skin lokal (avatar pilihan tangbin, khusus browser sendiri)

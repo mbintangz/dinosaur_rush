@@ -19,11 +19,11 @@ interface Look {
 }
 
 const LOOKS: Record<RoleId, Look> = {
-  aizen: { hair: 0x4a2f23, eyes: 0xd99a2b, skin: 0xf3d2b5, style: 'slick' },
+  aizen: { hair: 0x4a2f23, eyes: 0x5b6068, skin: 0xf3d2b5, style: 'slick' },
   rukia: { hair: 0x1f2a4d, eyes: 0x7cc0e8, skin: 0xf6dcc4, style: 'ponytail' },
   ichigo: { hair: 0x7a1f2b, eyes: 0x6b4a2b, skin: 0xe9c19c, style: 'messy' },
   urahara: { hair: 0xd9c08a, eyes: 0x7b8794, skin: 0xeccaa8, style: 'beanie' },
-  ulqiorra: { hair: 0x14161c, eyes: 0x2c4a7a, skin: 0xf0d6c0, style: 'undercut' },
+  ulqiorra: { hair: 0x2f4f57, eyes: 0x2c4a7a, skin: 0xecc29e, style: 'undercut' },
   inoue: { hair: 0x7a4a2a, eyes: 0xa06a3a, skin: 0xf5d0b0, style: 'braid' },
 };
 
