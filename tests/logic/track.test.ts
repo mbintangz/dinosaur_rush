@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createRng } from '../../src/logic/rng';
-import { generateTrack } from '../../src/logic/track';
+import { generateTrack, isBreakableByBa } from '../../src/logic/track';
 
 test('rng is deterministic and in [0,1)', () => {
   const a = createRng(1), b = createRng(1);
@@ -48,5 +48,23 @@ test('rows are 14-22 units apart, sorted, unique ids', () => {
 
 test('all three kinds appear', () => {
   const kinds = new Set(generateTrack(5, 900).map((o) => o.kind));
-  expect(kinds).toEqual(new Set(['block', 'low', 'high']));
+  expect(kinds).toEqual(new Set(['block', 'low', 'high', 'rock']));
+});
+
+test('rock appears and is ~30% (+-8%) over 200 seeds', () => {
+  const all = Array.from({ length: 200 }, (_, i) => generateTrack(i + 1, 900)).flat();
+  const share = all.filter((o) => o.kind === 'rock').length / all.length;
+  expect(share).toBeGreaterThan(0.22);
+  expect(share).toBeLessThan(0.38);
+});
+
+test('every row still has a lane free of block AND rock', () => {
+  for (let s = 1; s <= 200; s++)
+    for (const row of Map.groupBy(generateTrack(s, 900), (o) => o.z).values())
+      expect(row.filter((o) => o.kind === 'block' || o.kind === 'rock').length).toBeLessThan(3);
+});
+
+test('isBreakableByBa only for rock', () => {
+  expect(isBreakableByBa('rock')).toBe(true);
+  expect(isBreakableByBa('block')).toBe(false);
 });

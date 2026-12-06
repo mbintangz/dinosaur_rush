@@ -1,4 +1,5 @@
 import { CONFIG } from './config';
+import { DINOS, SA_METER_MAX, type AttackDef, type DinoId } from './dinos';
 
 export type Lane = 0 | 1 | 2;
 export type Command = 'left' | 'right' | 'jump' | 'duck' | 'ba' | 'sa';
@@ -12,10 +13,48 @@ export interface PlayerState {
   /** Waktu sejak kesandung, null kalau normal. Selama aktif: kebal & melambat. */
   readonly stumbleT: number | null;
   readonly hearts: number;
+  readonly dino: DinoId;
+  /** Waktu sejak mulai BA, null kalau nggak aktif. */
+  readonly baT: number | null;
+  /** Sisa cooldown BA (detik), 0 = siap. */
+  readonly baCooldown: number;
+  /** Waktu sejak mulai SA, null kalau nggak aktif. */
+  readonly saT: number | null;
+  /** Meter SA 0..SA_METER_MAX. */
+  readonly meter: number;
 }
 
-export function createPlayer(): PlayerState {
-  return { lane: 1, jumpT: null, duckT: null, stumbleT: null, hearts: CONFIG.maxHearts };
+export function createPlayer(dino: DinoId = 'bronto'): PlayerState {
+  return {
+    lane: 1,
+    jumpT: null,
+    duckT: null,
+    stumbleT: null,
+    hearts: CONFIG.maxHearts,
+    dino,
+    baT: null,
+    baCooldown: 0,
+    saT: null,
+    meter: 0,
+  };
+}
+
+/** Tap = BA (kalau cooldown habis), tahan = SA (kalau meter penuh, lalu meter reset). */
+export function applyAttackCommand(p: PlayerState, c: 'ba' | 'sa'): { player: PlayerState; denied: boolean } {
+  const def = DINOS[p.dino];
+  if (c === 'ba') {
+    if (p.baCooldown > 0 || p.baT !== null) return { player: p, denied: false };
+    return { player: { ...p, baT: 0, baCooldown: def.ba.cooldown }, denied: false };
+  }
+  if (p.meter < SA_METER_MAX || p.saT !== null) return { player: p, denied: true };
+  return { player: { ...p, saT: 0, meter: 0 }, denied: false };
+}
+
+export function activeAttack(p: PlayerState): { def: AttackDef; t: number; kind: 'ba' | 'sa' } | null {
+  const def = DINOS[p.dino];
+  if (p.saT !== null) return { def: def.sa, t: p.saT, kind: 'sa' };
+  if (p.baT !== null) return { def: def.ba, t: p.baT, kind: 'ba' };
+  return null;
 }
 
 const clampLane = (n: number): Lane => (n < 0 ? 0 : n > 2 ? 2 : n) as Lane;
@@ -34,7 +73,7 @@ export function applyCommand(p: PlayerState, c: Command): PlayerState {
       return { ...p, jumpT: null, duckT: 0 };
     case 'ba':
     case 'sa':
-      return p; // dipakai mulai Sprint 2
+      return applyAttackCommand(p, c).player;
   }
 }
 
@@ -45,11 +84,15 @@ function tick(t: number | null, dt: number, duration: number): number | null {
 }
 
 export function updatePlayer(p: PlayerState, dt: number): PlayerState {
+  const def = DINOS[p.dino];
   return {
     ...p,
     jumpT: tick(p.jumpT, dt, CONFIG.jumpDuration),
     duckT: tick(p.duckT, dt, CONFIG.duckDuration),
     stumbleT: tick(p.stumbleT, dt, CONFIG.stumbleDuration),
+    baT: tick(p.baT, dt, def.ba.duration),
+    baCooldown: Math.max(0, p.baCooldown - dt),
+    saT: tick(p.saT, dt, def.sa.duration),
   };
 }
 

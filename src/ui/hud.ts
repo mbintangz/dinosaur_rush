@@ -1,11 +1,14 @@
 import { CONFIG } from '../logic/config';
+import { DINOS, SA_METER_MAX } from '../logic/dinos';
 import { countdownValue, progress, type GameState } from '../logic/game';
 
 export interface Hud {
   update(s: GameState): void;
   setFps(fps: number | null): void;
-  showOverlay(opts: { title: string; subtitle?: string; button: string; onPress: () => void }): void;
+  showOverlay(opts: { title: string; subtitle?: string; button: string; onPress: () => void; alt?: { label: string; onPress: () => void } }): void;
   hideOverlay(): void;
+  /** Meter goyang: SA ditolak karena belum penuh. */
+  denied(): void;
 }
 
 export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HTMLElement, onPause: () => void): Hud {
@@ -15,7 +18,16 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       <div class="bar"><div></div></div>
       <button class="pause" type="button" aria-label="Jeda">⏸</button>
     </div>
+    <div class="sa">
+      <div class="meter"><div class="fill"></div><span class="hint">TAHAN!</span></div>
+      <div class="cd"><div></div></div>
+    </div>
     <div class="fps"></div>`;
+  const meter = root.querySelector<HTMLDivElement>('.meter')!;
+  const fill = root.querySelector<HTMLDivElement>('.meter .fill')!;
+  const cd = root.querySelector<HTMLDivElement>('.cd > div')!;
+  let lastMeter = -1;
+  let lastCd = -1;
   const bar = root.querySelector<HTMLDivElement>('.bar > div')!;
   const hearts = root.querySelector<HTMLDivElement>('.hearts')!;
   const fps = root.querySelector<HTMLDivElement>('.fps')!;
@@ -44,6 +56,17 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
         bar.style.width = `${pct}%`;
       }
       pauseBtn.hidden = !(s.status === 'running' || s.status === 'countdown');
+      if (s.player.meter !== lastMeter) {
+        lastMeter = s.player.meter;
+        fill.style.width = `${(s.player.meter / SA_METER_MAX) * 100}%`;
+        meter.classList.toggle('full', s.player.meter >= SA_METER_MAX);
+      }
+      const cdMax = DINOS[s.player.dino].ba.cooldown;
+      const cdPct = Math.round((1 - s.player.baCooldown / cdMax) * 50) * 2;
+      if (cdPct !== lastCd) {
+        lastCd = cdPct;
+        cd.style.width = `${cdPct}%`;
+      }
       const c = countdownValue(s);
       if (c !== lastCount) {
         lastCount = c;
@@ -54,7 +77,12 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
     setFps(v) {
       fps.textContent = v === null ? '' : `${v} fps`;
     },
-    showOverlay({ title, subtitle, button, onPress }) {
+    denied() {
+      meter.classList.remove('denied');
+      void meter.offsetWidth; // restart animasi
+      meter.classList.add('denied');
+    },
+    showOverlay({ title, subtitle, button, onPress, alt }) {
       overlay.innerHTML = '';
       const h = document.createElement('h1');
       h.textContent = title;
@@ -69,6 +97,13 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       b.textContent = button;
       b.addEventListener('click', onPress, { once: true });
       overlay.append(b);
+      if (alt) {
+        const a = document.createElement('button');
+        a.className = 'alt';
+        a.textContent = alt.label;
+        a.addEventListener('click', alt.onPress, { once: true });
+        overlay.append(a);
+      }
       overlay.classList.add('show');
     },
     hideOverlay() {
