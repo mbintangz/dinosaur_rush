@@ -1,14 +1,30 @@
 import { createInput } from './input/input';
 import { CONFIG } from './logic/config';
 import { createGame, setPaused, startCountdown, stepGame, type GameEvent, type GameState } from './logic/game';
+import { DINO_IDS, isDinoId, SA_METER_MAX, type DinoId } from './logic/dinos';
+import { dinoPortraits } from './render/preview';
 import { createScene } from './render/scene';
 import { createHud } from './ui/hud';
+import { createSelect } from './ui/select';
 
 // Param debug (khusus tes): ?len=100 stage pendek, ?seed=42 track tetap, ?fps=1 tampilkan FPS.
 const params = new URLSearchParams(location.search);
 const debugLen = Number(params.get('len')) || undefined;
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const showFps = params.get('fps') === '1';
+// ?meter=100 -> mulai dengan meter SA penuh (buat ngetes jurus spesial)
+const debugMeter = Math.min(SA_METER_MAX, Math.max(0, Number(params.get('meter')) || 0));
+
+const DINO_KEY = 'dr.dino';
+let dino: DinoId = (() => {
+  try {
+    const v = localStorage.getItem(DINO_KEY);
+    return isDinoId(v) ? v : 'bronto';
+  } catch {
+    return 'bronto';
+  }
+})();
+const select = createSelect(document.querySelector('#select')!, dinoPortraits(DINO_IDS));
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const hud = createHud(document.querySelector('#hud')!, document.querySelector('#overlay')!, document.querySelector('#countdown')!, () => pause());
@@ -21,12 +37,29 @@ let started = false;
 
 /** Mulai lari baru. Layar "Gas!" pertama langsung jalan; restart lewat hitung mundur. */
 function startRun(withCountdown: boolean) {
-  const fresh = createGame(newSeed(), debugLen);
+  const g = createGame(newSeed(), debugLen, dino);
+  const fresh = debugMeter ? { ...g, player: { ...g.player, meter: debugMeter } } : g;
+  view.setDino(dino);
   state = withCountdown ? startCountdown(fresh) : fresh;
   view.reset();
   input.drain();
   hud.hideOverlay();
+  select.hide();
   started = true;
+}
+
+/** Layar pilih dino; withCountdown = dari layar Coba lagi/Tamat. */
+function pickDino(withCountdown: boolean) {
+  hud.hideOverlay();
+  select.show(dino, (id) => {
+    dino = id;
+    try {
+      localStorage.setItem(DINO_KEY, id);
+    } catch {
+      /* mode privat: abaikan */
+    }
+    startRun(withCountdown);
+  });
 }
 
 function pause() {
@@ -41,12 +74,8 @@ function resume() {
   hud.hideOverlay();
 }
 
-hud.showOverlay({
-  title: 'Dinosaur Rush',
-  subtitle: 'Geser kiri/kanan pindah jalur, geser ke atas lompat, geser ke bawah nunduk. Lari sampai garis finish!',
-  button: 'Gas!',
-  onPress: () => startRun(false),
-});
+view.setDino(dino);
+pickDino(false);
 
 window.addEventListener('resize', () => view.resize());
 
@@ -68,11 +97,30 @@ function handle(e: GameEvent) {
   if (e.type === 'hit') {
     view.hit();
     navigator.vibrate?.(80);
+  } else if (e.type === 'break' && e.lane !== undefined && e.z !== undefined) {
+    view.breakAt(e.lane, e.z, state.distance);
+    navigator.vibrate?.(30);
+  } else if (e.type === 'saStart') {
+    navigator.vibrate?.([20, 40, 20]);
+  } else if (e.type === 'saDenied') {
+    hud.denied();
   } else if (e.type === 'gameover') {
     navigator.vibrate?.([60, 60, 120]);
-    hud.showOverlay({ title: 'Coba lagi!', subtitle: 'Nyawamu habis. Ayo lari lagi!', button: 'Ulangi', onPress: () => startRun(true) });
+    hud.showOverlay({
+      title: 'Coba lagi!',
+      subtitle: 'Nyawamu habis. Ayo lari lagi!',
+      button: 'Ulangi',
+      onPress: () => startRun(true),
+      alt: { label: 'Ganti dino', onPress: () => pickDino(true) },
+    });
   } else if (e.type === 'finished') {
-    hud.showOverlay({ title: 'Tamat!', subtitle: 'Kamu lolos dari kepunahan... untuk sekarang 🦕', button: 'Main lagi', onPress: () => startRun(true) });
+    hud.showOverlay({
+      title: 'Tamat!',
+      subtitle: 'Kamu lolos dari kepunahan... untuk sekarang 🦕',
+      button: 'Main lagi',
+      onPress: () => startRun(true),
+      alt: { label: 'Ganti dino', onPress: () => pickDino(true) },
+    });
   }
 }
 

@@ -99,12 +99,13 @@ export function createObstacleView(scene: THREE.Scene) {
   };
 
   return {
-    sync(obstacles: readonly Obstacle[], distance: number) {
+    sync(obstacles: readonly Obstacle[], distance: number, broken: ReadonlySet<number> = new Set()) {
       const used: Record<ObstacleKind, number> = { block: 0, low: 0, high: 0, rock: 0 };
       for (const o of obstacles) {
         const rel = o.z - distance;
         if (rel < -BEHIND) continue;
         if (rel > AHEAD) break;
+        if (broken.has(o.id)) continue;
         const obj = get(o.kind, used[o.kind]++);
         obj.visible = true;
         obj.position.set(CONFIG.laneX[o.lane], 0, -rel);

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { CONFIG } from '../logic/config';
 import type { GameState } from '../logic/game';
-import { isAirborne, isDucking, isStumbling, playerHeight } from '../logic/player';
-import { createDino } from './dino';
+import type { DinoId } from '../logic/dinos';
+import { activeAttack, isAirborne, isDucking, isStumbling, playerHeight, type Lane } from '../logic/player';
+import { createDino, type DinoView } from './dino';
+import { createFx } from './fx';
 import { toon } from './materials';
 import { createObstacleView } from './obstacles';
 
@@ -88,6 +90,9 @@ export interface SceneView {
   resize(): void;
   /** Efek saat kena: dino merah + kamera goyang. */
   hit(): void;
+  /** Rintangan pecah: ledakan bintang di posisinya. */
+  breakAt(lane: Lane, z: number, distance: number): void;
+  setDino(id: DinoId): void;
   reset(): void;
 }
 
@@ -136,10 +141,14 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const finish = buildFinish();
   scene.add(finish);
 
-  const dino = createDino();
+  let dinoId: DinoId = 'bronto';
+  let dino: DinoView = createDino(dinoId);
   scene.add(dino.group);
 
   const obstacles = createObstacleView(scene);
+  const fx = createFx(scene);
+  let lastDistance = 0;
+  let dustT = 0;
 
   let dinoX = CONFIG.laneX[1];
   let dinoY = 0;
@@ -165,10 +174,23 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       flashT = 0.35;
       shakeT = 0.2;
     },
+    breakAt(lane, z, distance) {
+      fx.burst(CONFIG.laneX[lane], 0, -(z - distance));
+      shakeT = Math.max(shakeT, 0.08);
+    },
+    setDino(id) {
+      if (id === dinoId) return;
+      scene.remove(dino.group);
+      dinoId = id;
+      dino = createDino(id);
+      scene.add(dino.group);
+    },
     reset() {
       dinoX = CONFIG.laneX[1];
       dinoY = 0;
       flashT = shakeT = 0;
+      lastDistance = 0;
+      fx.clear();
     },
     render(s, dt) {
       clock += dt;
@@ -186,12 +208,26 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       flashT = Math.max(0, flashT - dt);
       shakeT = Math.max(0, shakeT - dt);
       const stumbling = isStumbling(p);
+      const atk = activeAttack(p);
       dino.animate(s.status === 'running' ? clock : 0, {
         ducking: isDucking(p),
         airborne: isAirborne(p),
         flash: flashT > 0 && Math.floor(flashT * 20) % 2 === 0,
         blink: stumbling && flashT <= 0 && Math.floor(clock * 12) % 2 === 0,
+        attack: atk ? atk.kind : 'none',
+        attackT: atk ? atk.t : 0,
       });
+
+      // jejak debu saat dash / guling
+      const dashing = atk && atk.def.strikes === 'continuous' && atk.def.lanes === 'self';
+      dustT -= dt;
+      if (dashing && dt > 0 && dustT <= 0) {
+        fx.dust(dinoX, dinoY, 0);
+        dustT = 0.05;
+      }
+      const worldSpeed = dt > 0 ? Math.max(0, s.distance - lastDistance) / dt : 0;
+      lastDistance = s.distance;
+      fx.update(dt, worldSpeed);
 
       stripes.offset.y = s.distance / STRIPE_PERIOD;
 
@@ -203,7 +239,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       finish.position.z = -(s.stageLength - s.distance);
       finish.visible = s.stageLength - s.distance < 80;
 
-      obstacles.sync(s.obstacles, s.distance);
+      obstacles.sync(s.obstacles, s.distance, s.brokenIds);
 
       const shake = shakeT > 0 ? shakeT * 1.2 : 0;
       camera.position.set(dinoX * 0.45 + (Math.random() - 0.5) * shake, 6.2 + (Math.random() - 0.5) * shake, 6.8);
