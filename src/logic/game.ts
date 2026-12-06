@@ -16,6 +16,7 @@ import {
 } from './player';
 import { generateTrack, isBreakableByBa, type Obstacle } from './track';
 import { waveAt, waveBounds, type WaveIndex } from './waves';
+import { STAGES, type StageId } from './stages';
 
 /** 'gameover' disimpan buat mode lain nanti; sejak Sprint 3 nyawa habis = 'waveFailed'. */
 export type Status = 'running' | 'paused' | 'countdown' | 'gameover' | 'waveFailed' | 'finished';
@@ -30,6 +31,7 @@ export interface GameEvent {
 
 export interface GameState {
   readonly seed: number;
+  readonly stageId: StageId;
   readonly stageLength: number;
   readonly distance: number;
   readonly player: PlayerState;
@@ -64,13 +66,16 @@ export interface WaveSnapshot {
 /** Setengah lebar zona tabrakan di sumbu z. */
 const HIT_RANGE = 0.8;
 
-export function createGame(seed: number, stageLength: number = CONFIG.stageLength, dino: DinoId = 'bronto'): GameState {
+export function createGame(seed: number, stageLength?: number, dino: DinoId = 'bronto', stage: StageId = 'land'): GameState {
+  const def = stage === 'tutorial' ? null : STAGES[stage];
+  const length = stageLength ?? def?.length ?? CONFIG.stageLength;
   return {
     seed,
-    stageLength,
+    stageId: stage,
+    stageLength: length,
     distance: 0,
     player: createPlayer(dino),
-    obstacles: generateTrack(seed, stageLength),
+    obstacles: generateTrack(seed, length, def ?? {}),
     status: 'running',
     hitIds: new Set(),
     brokenIds: new Set(),
