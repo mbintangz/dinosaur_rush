@@ -41,6 +41,24 @@ tangbin ingin avatar persis seperti referensinya untuk dinikmati sendiri. Halama
 - **Fallback:** slot kosong, gambar gagal dimuat, atau IndexedDB tidak tersedia (mode privat) → kembali ke chibi original tanpa error. Panel kanan memakai thumbnail skin sebagai avatar kecil kalau ada.
 - **Tap/hit-area** tetap sama (kapsul 1.6×, minimal 48 px).
 
+## Tata letak meja per role (permintaan tangbin, 2026-12-06)
+Kata tangbin: Aizen itu bos, punya **ruangan kaca sendiri**; meja Rukia **3 monitor**; Ichigo **2 monitor**; Inoue **dokumen numpuk** di meja. Urahara dan Ulqiorra: keputusan Rukia sesuai role.
+
+| Role | Meja | Ciri |
+|---|---|---|
+| Aizen (SM) | ruangan kaca di pojok belakang | dinding kaca bening (opacity ≤ 0,3, `depthWrite: false`, rangka tipis aksen role), celah pintu ke arah ruangan, meja lebih besar, kursi bos sandaran tinggi, 1 monitor + papan sprint kecil di dinding |
+| Rukia (SA) | meja biasa | 3 monitor: tengah lurus, kiri/kanan miring ±20° ke arah kursi |
+| Ichigo (GD) | meja biasa | 2 monitor berdampingan + keyboard dengan lampu aksen |
+| Inoue (TW) | meja biasa | 1 monitor + 3–4 tumpukan kertas (3–6 lembar, rotasi kecil, posisi seeded biar sama tiap load) + gelas pulpen |
+| Urahara (QA) | meja biasa | 1 monitor + kaca pembesar di meja + rak kecil di samping berisi 2–3 HP/tablet uji |
+| Ulqiorra (DevOps) | meja biasa | 1 monitor + rak server mini di samping meja, LED kedip hijau (lebih cepat saat `kerja`); LED merah kalau CI terakhir gagal (data CI udah di-fetch) |
+
+Aturan:
+- Kaca nggak boleh ngeblok tap: dinding kaca di-skip dari raycast avatar (Task 4); Aizen tetap kelihatan jelas dari kamera default dan dari semua view.
+- Aizen jalan keluar-masuk ruang kaca lewat pintu (waypoint), nggak tembus dinding.
+- 5 meja sisanya tetap grid rapi; jalur ke spot idle nggak ketutup ruang kaca.
+- Semua props dibikin dari primitive/kode (tanpa aset luar). Total layar ≤ 9 mesh layar; tetap ≥ 30 fps di HP.
+
 ## Aktivitas idle
 Tempat di kantor (posisi dibuat builder): **sofa**, **pojok game** (beanbag + TV), **mesin kopi**, **meja pantry** (teko + mangkok mi), **rak buku**, **jendela**.
 
