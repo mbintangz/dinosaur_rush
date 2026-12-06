@@ -3,7 +3,11 @@
 Halo! Di game ini kamu jadi dinosaurus yang lagi **lari kabur dari kepunahan**.
 Tugasmu: **jangan nabrak, kumpulin telur emas, dan lari terus sampai garis finish!**
 
-> Panduan ini buat versi v1 yang sekarang bisa dimainkan (Sprint 1–6).
+> Panduan ini buat versi v1 yang sekarang bisa dimainkan (Sprint 1–7).
+>
+> Lupa caranya pas lagi main? Tekan tombol **❓ Cara main** di peta stage atau di layar jeda. Ada ringkasan gerakan jempol dan jurus dino yang lagi kamu pakai. Tekan **Oke, ngerti!** buat balik ke layar sebelumnya.
+>
+> <img src="img/cara-main-10-cara-main.jpg" alt="Layar Cara main: 6 kartu bergambar (geser kiri/kanan, geser atas, geser bawah, tap = jurus dasar, tahan = jurus spesial, telur & batu) dan tombol Oke, ngerti!" width="240">
 
 **Buka game:** https://mbintangz.github.io/dinosaur_rush/
 Pegang HP tegak (portrait). Satu jempol udah cukup.
@@ -12,7 +16,7 @@ Pegang HP tegak (portrait). Satu jempol udah cukup.
 
 ## 1. Peta stage: mau main di mana?
 
-<img src="img/cara-main-01-peta-baru.jpg" alt="Peta stage: Tutorial dengan label Mulai di sini!, Stage 1 terbuka, Stage 2 dan 3 terkunci" width="240">
+<img src="img/cara-main-01-peta-baru.jpg" alt="Peta stage: tombol Cara main di bawah judul, Tutorial dengan label Mulai di sini!, Stage 1 terbuka, Stage 2 dan 3 terkunci, tombol Musik, Suara, dan Grafis di bawah" width="240">
 
 Layar pertama adalah **peta stage**. Dari atas ke bawah:
 
@@ -83,6 +87,7 @@ Tips:
 - Geser pendek dan cepat udah kebaca, dino langsung gerak sebelum jempolmu diangkat.
 - Lagi di udara mau cepat turun? Geser ke bawah.
 - Pindah jalur boleh sambil lompat atau nunduk.
+- Geser pelan juga kebaca, asal jempolnya jalan minimal sedikit (± 1 ruas jari). Geseran pelan **nggak** bakal nyalain jurus spesial.
 - Habis tap, serangan biasa butuh jeda sebentar (garis kecil di bawah bar jurus) sebelum bisa dipakai lagi.
 
 ## 5. Kenali rintanganmu
@@ -187,9 +192,9 @@ Habis tamat, muncul layar **Tamat!**: jumlah telur & batu, misi yang berhasil �
 
 ## 11. Istirahat dulu (jeda) ⏸
 
-<img src="img/cara-main-09-jeda.jpg" alt="Layar Jeda: daftar misi dengan progres, tombol Musik dan Suara, tombol Lanjut, Ulangi, dan Pilih stage" width="240">
+<img src="img/cara-main-09-jeda.jpg" alt="Layar Jeda: daftar misi dengan progres, tombol Musik, Suara, Grafis: Auto, Cara main, lalu Lanjut, Ulangi, dan Pilih stage" width="240">
 
-- Tekan tombol bulat **⏸** di pojok kanan atas. Layar jeda nunjukin progres misimu dan tombol Musik/Suara. Musiknya juga ikut diam selama jeda.
+- Tekan tombol bulat **⏸** di pojok kanan atas. Layar jeda nunjukin progres misimu, tombol Musik/Suara/Grafis, dan tombol **❓ Cara main**. Musiknya juga ikut diam selama jeda.
 - Game **otomatis jeda** kalau pindah app, narik notifikasi, atau layar mati.
 - Tekan **Lanjut**, terus ada hitung mundur **3, 2, 1** (pakai bunyi tik) biar kamu siap dulu.
 - Mau mulai dari awal atau ganti stage? Tekan **Ulangi** (mulai stage ini dari awal) atau **Pilih stage** (balik ke peta) di layar jeda. Di tutorial tombolnya jadi **Ulangi tutorial**.
@@ -200,14 +205,31 @@ Biar kayak app beneran (ikon sendiri, layar penuh tanpa address bar):
 - **Chrome Android:** buka link game → menu **⋮** → **Tambahkan ke layar utama** atau **Instal aplikasi**.
 - **Safari iPhone/iPad:** tombol **Bagikan** → **Tambah ke Layar Utama**.
 
-Habis itu buka dari ikon **Dino Rush** di layar utama. Catatan: tetap butuh **internet**, belum bisa dimainkan offline. Progresnya sama dengan yang di browser.
+Habis itu buka dari ikon **Dino Rush** di layar utama. Progresnya sama dengan yang di browser.
 
-## 13. Grafis menyesuaikan HP-mu ⚙️
+### Main tanpa internet ✈️
 
-Dino dan rintangan sekarang pakai **model 3D** original. Biar tetap lancar di HP yang lebih lemah:
-- Di awal tiap lari, game ngukur kelancarannya selama ±3 detik.
-- Kalau kerasa berat, detailnya **diturunin otomatis** (resolusi sedikit lebih rendah, pohon & meteor lebih sedikit). Cara mainnya nggak berubah sama sekali.
-- Kualitas cuma bisa turun sendiri, nggak naik lagi, dan diingat buat main berikutnya.
+- Cukup **buka game sekali** pas ada internet (tunggu sampai peta stage muncul). Setelah itu game bisa dimainkan **offline**: di kereta bawah tanah, mode pesawat, atau pas kuota habis.
+- Berlaku buat link di browser maupun ikon di layar utama.
+- Nggak jalan di **mode Samaran (Incognito)**: di sana game tetap butuh internet.
+
+### Ada versi baru ✨
+
+Kalau tim ngeluarin update, game ngunduhnya diam-diam di belakang. Pas udah siap, muncul tombol **"✨ Versi baru siap, ketuk buat muat ulang"** di bawah layar.
+- **Ketuk** tombolnya, halaman dimuat ulang dan kamu langsung dapat versi terbaru. Progres dan bintangmu aman.
+- Lagi seru main? Cuekin aja dulu. Versi baru otomatis kepakai saat game dibuka lagi lain kali.
+
+## 13. Atur grafis ⚙️
+
+Dino dan rintangan pakai **model 3D** original. Atur detailnya lewat tombol **🎨 Grafis** di peta stage atau di layar jeda. Ketuk buat ganti, langsung kepakai dan diingat:
+
+| Pilihan | Artinya |
+|---|---|
+| **Auto** (bawaan) | Di awal tiap lari game ngukur kelancarannya ±3 detik. Kalau berat, detailnya **diturunin sendiri** dan diingat. Mode ini cuma bisa turun, nggak naik lagi sendiri |
+| **Tinggi** | Detail penuh terus, nggak pernah diturunin. Cocok buat HP kencang atau PC |
+| **Rendah** | Resolusi sedikit lebih rendah, pohon & meteor lebih sedikit. Lebih adem dan hemat baterai |
+
+Urutannya: Auto → Tinggi → Rendah → balik ke Auto. Cara mainnya sama persis di semua pilihan.
 
 ## 14. Main di PC / laptop ⌨️
 
@@ -238,9 +260,11 @@ Di tutorial, tombol PC-nya juga ditulis di bawah petunjuk.
 | Masalah | Coba ini |
 |---|---|
 | Tampilan aneh atau kepotong | Pegang HP tegak lalu muat ulang halaman |
-| Kerasa patah-patah | Tutup app lain, lalu main 1–2 kali lagi: grafisnya otomatis diturunin kalau HP-nya berat. Masih patah? Tambahin `?fps=1` di belakang link buat lihat FPS, terus kabarin angkanya ke tim |
+| Kerasa patah-patah | Ketuk **🎨 Grafis** sampai jadi **Rendah**, dan tutup app lain. Masih patah? Tambahin `?fps=1` di belakang link buat lihat FPS, terus kabarin angkanya ke tim |
 | Nggak ada suara | Sentuh layar sekali dulu, cek tombol 🎵 Musik / 🔊 Suara di peta atau layar jeda, cek volume media dan mode senyap HP |
-| Grafis jadi jelek terus | Game nurunin kualitas karena sempat berat. Buat ngulang dari kualitas tinggi, hapus data situs (ini juga ngehapus bintang) |
+| Grafis jadi jelek terus | Mode **Auto** sempat nurunin kualitas karena HP-nya berat. Ketuk **🎨 Grafis** sampai jadi **Tinggi** (bintangmu aman) |
+| Nggak bisa dibuka pas offline | Game harus dibuka **sekali** dulu pas online sampai peta stage muncul. Mode Samaran (Incognito) nggak bisa offline |
+| Tombol "Versi baru siap" nongol terus | Ketuk tombolnya sekali buat muat ulang. Kalau masih muncul, tutup semua tab game lalu buka lagi |
 | Geser nggak kebaca | Geser sedikit lebih tegas ke satu arah. Geseran miring dibaca sesuai arah yang paling dominan |
 | Tahan layar nggak keluar jurus | Bar jurus belum penuh. Pecahin tumpukan batu pakai tap biar cepat penuh. Tahan sampai lingkaran kuning penuh, dan jangan sambil digeser |
 | Mau tap malah keluar jurus | Tapnya kelamaan. Ketuk cepat aja, lepas sebelum lingkaran kuning penuh |
