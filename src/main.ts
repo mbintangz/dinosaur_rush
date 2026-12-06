@@ -2,7 +2,7 @@ import { createInput } from './input/input';
 import { CONFIG } from './logic/config';
 import { createGame, retryWave, setPaused, startCountdown, stepGame, type GameEvent, type GameState } from './logic/game';
 import { CHASER } from './logic/chaser';
-import { DINO_IDS, isDinoId, SA_METER_MAX, type DinoId } from './logic/dinos';
+import { DINO_IDS, SA_METER_MAX, type DinoId } from './logic/dinos';
 import { dinoPortraits } from './render/preview';
 import { createScene } from './render/scene';
 import { createHud } from './ui/hud';
@@ -11,6 +11,11 @@ import { createStageSelect } from './ui/stageSelect';
 import { createTutorialPrompt, type Gesture } from './ui/tutorialPrompt';
 import { isStageId, STAGES, type StageId } from './logic/stages';
 import { TUTORIAL_STEPS, type TutorialStepId } from './logic/tutorial';
+import { applyResult, isDinoUnlocked, loadSave, UNLOCKS, writeSave, type KV, type SaveV1 } from './logic/progress';
+import { evaluateRun, type MissionStage } from './logic/missions';
+import type { Egg, Obstacle } from './logic/track';
+import { createResults } from './ui/results';
+import { createMissionList } from './ui/missionList';
 
 // Param debug (khusus tes): ?len=100 stage pendek, ?seed=42 track tetap, ?fps=1 tampilkan FPS.
 const params = new URLSearchParams(location.search);
@@ -30,33 +35,35 @@ const debugStage: StageId | null = (() => {
 })();
 let retried = false;
 
-const DINO_KEY = 'dr.dino';
-let dino: DinoId = (() => {
-  try {
-    const v = localStorage.getItem(DINO_KEY);
-    return isDinoId(v) ? v : 'bronto';
-  } catch {
-    return 'bronto';
-  }
-})();
-const TUTORIAL_KEY = 'dr.tutorialDone';
-const store = {
-  get(k: string): string | null {
+// Satu-satunya tempat yang nyentuh localStorage (mode privat = abaikan error).
+const kv: KV = {
+  get(k) {
     try {
       return localStorage.getItem(k);
     } catch {
-      return null; // mode privat
+      return null;
     }
   },
-  set(k: string, v: string) {
+  set(k, v) {
     try {
       localStorage.setItem(k, v);
     } catch {
-      /* mode privat: abaikan */
+      /* mode privat */
+    }
+  },
+  remove(k) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* mode privat */
     }
   },
 };
-let tutorialDone = store.get(TUTORIAL_KEY) === '1';
+let save: SaveV1 = loadSave(kv);
+let dino: DinoId = save.lastDino;
+// ?eggs=all -> telur di semua tempat kosong; ?obs=0 -> tanpa rintangan (khusus tes misi/unlock)
+const debugEggsAll = params.get('eggs') === 'all';
+const debugNoObs = params.get('obs') === '0';
 let stage: StageId = debugStage ?? 'land';
 
 const portraits = dinoPortraits(DINO_IDS);
@@ -90,7 +97,9 @@ let started = false;
 function startRun(withCountdown: boolean) {
   // Tutorial selalu pakai Bronto (keputusan Rukia), pilihan dino tersimpan nggak diubah.
   const runDino: DinoId = stage === 'tutorial' ? 'bronto' : dino;
-  const g = createGame(newSeed(), stage === 'tutorial' ? undefined : debugLen, runDino, stage);
+  let g = createGame(newSeed(), stage === 'tutorial' ? undefined : debugLen, runDino, stage);
+  if (debugNoObs) g = { ...g, obstacles: [] };
+  if (debugEggsAll && stage !== 'tutorial') g = { ...g, eggs: denseEggs(g.obstacles, g.stageLength) };
   const fresh = { ...g, distance: Math.min(debugStart, g.stageLength - 1), player: { ...g.player, meter: debugMeter || g.player.meter, hearts: debugHearts || g.player.hearts } };
   retried = false;
   view.setDino(runDino);
@@ -104,13 +113,21 @@ function startRun(withCountdown: boolean) {
   started = true;
 }
 
+function denseEggs(obs: readonly Obstacle[], length: number): Egg[] {
+  const eggs: Egg[] = [];
+  for (let z = 20; z < length - 10; z += 2)
+    for (const lane of [0, 1, 2] as const)
+      if (obs.every((o) => o.lane !== lane || Math.abs(o.z - z) >= 1.5)) eggs.push({ id: eggs.length + 1, lane, z });
+  return eggs;
+}
+
 /** Layar pilih stage (layar pertama). Tutorial langsung main; stage lain lewat pilih dino. */
 function pickStage() {
   hud.hideOverlay();
   prompt.hide();
   select.hide();
   stageSelect.show({
-    tutorialDone,
+    save,
     onPick: (id) => {
       stage = id;
       view.setTheme(id === 'tutorial' ? 'land' : STAGES[id].theme);
@@ -128,21 +145,30 @@ function pickDino(withCountdown: boolean) {
   prompt.hide();
   if (stage === 'tutorial') return pickStage();
   const def = STAGES[stage];
+  const locked: Partial<Record<DinoId, number>> = {};
+  for (const d of DINO_IDS) if (!isDinoUnlocked(save, d)) locked[d] = UNLOCKS.dino[d];
   select.show(
     def.recommended,
     (id) => {
       dino = id;
-      store.set(DINO_KEY, id);
+      save = { ...save, lastDino: id };
+      writeSave(kv, save);
       startRun(withCountdown);
     },
-    { recommended: def.recommended, stageName: def.name, onBack: pickStage },
+    { recommended: def.recommended, stageName: def.name, onBack: pickStage, locked, missions: { stage: def.id, stars: save.stars[def.id] } },
   );
 }
 
 function pause() {
   if (!started || (state.status !== 'running' && state.status !== 'countdown')) return;
   state = setPaused(state, true);
-  hud.showOverlay({ title: 'Jeda', button: 'Lanjut', onPress: resume });
+  let extra: HTMLElement | undefined;
+  if (state.stageId !== 'tutorial') {
+    extra = document.createElement('div');
+    const r = state.runStats;
+    createMissionList(extra).render(state.stageId, { dino: state.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits }, save.stars[state.stageId]);
+  }
+  hud.showOverlay({ title: 'Jeda', button: 'Lanjut', onPress: resume, extra });
 }
 
 function resume() {
@@ -226,8 +252,12 @@ function handle(e: GameEvent) {
   } else if (e.type === 'tutorialStepDone') {
     prompt.hide();
   } else if (e.type === 'tutorialDone') {
-    tutorialDone = true;
-    store.set(TUTORIAL_KEY, '1');
+    save = { ...save, tutorialDone: true };
+    writeSave(kv, save);
+  } else if (e.type === 'egg') {
+    const egg = state.eggs.find((x) => x.id === e.eggId);
+    if (egg) view.eggAt(egg.lane, egg.z, state.distance);
+    navigator.vibrate?.(10);
   } else if (e.type === 'finished' && state.stageId === 'tutorial') {
     hud.showOverlay({
       title: 'Siap!',
@@ -236,18 +266,32 @@ function handle(e: GameEvent) {
       onPress: pickStage,
       alt: { label: 'Ulangi tutorial', onPress: () => startRun(true) },
     });
-  } else if (e.type === 'finished') {
-    hud.showOverlay({
-      title: 'Tamat!',
-      subtitle: 'Kamu lolos dari kepunahan... untuk sekarang 🦕',
-      button: 'Main lagi',
-      onPress: () => startRun(true),
-      alt: [
-        { label: 'Ganti dino', onPress: () => pickDino(true) },
-        { label: 'Pilih stage', onPress: pickStage },
-      ],
-    });
+  } else if (e.type === 'finished' && state.stageId !== 'tutorial') {
+    finishStage(state.stageId);
   }
+}
+
+const results = createResults(document.querySelector('#overlay')!);
+
+/** Tamat: nilai misi, simpan bintang terbaik, tampilkan hasil (nggak disimpan kalau gagal wave). */
+function finishStage(st: MissionStage) {
+  const r = state.runStats;
+  const res = evaluateRun(st, { finished: true, dino: state.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits });
+  const hadStars = save.stars[st];
+  const out = applyResult(save, st, res, r.eggs);
+  save = out.save;
+  writeSave(kv, save);
+  results.show({
+    stage: st,
+    results: res,
+    hadStars,
+    newStars: out.newStars,
+    unlocked: out.unlocked,
+    eggs: r.eggs,
+    rocks: r.rocks,
+    onNext: pickStage,
+    onReplay: () => startRun(true),
+  });
 }
 
 function frame(now: number) {

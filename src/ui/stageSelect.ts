@@ -1,45 +1,56 @@
 import { DINOS, type DinoId } from '../logic/dinos';
 import { STAGE_ORDER, STAGES, type StageId } from '../logic/stages';
 import { CONFIG } from '../logic/config';
+import { isStageUnlocked, stageStars, totalStars, UNLOCKS, type SaveV1 } from '../logic/progress';
 
 export interface StageSelect {
-  show(opts: { tutorialDone: boolean; onPick: (id: StageId) => void }): void;
+  show(opts: { save: SaveV1; onPick: (id: StageId) => void }): void;
   hide(): void;
 }
 
 const ICON: Record<StageId, string> = { tutorial: '🎓', land: '🌿', dirt: '🏜️', forest: '🌲' };
 
-/** Layar pilih stage: Tutorial + 3 stage, kartu ≥ 72 px ditumpuk vertikal (satu jempol). */
+/** Peta stage: jalur vertikal Tutorial → Land → Dirt → Forest, bintang & kunci per stage. */
 export function createStageSelect(root: HTMLElement, portraits: Record<DinoId, string>): StageSelect {
   return {
-    show({ tutorialDone, onPick }) {
+    show({ save, onPick }) {
       root.innerHTML = `
         <h1>Dinosaur Rush</h1>
-        <p class="how">Pilih stage. Kabur dari kepunahan!</p>
-        <div class="cards"></div>`;
+        <p class="total">⭐ ${totalStars(save)} / 15</p>
+        <div class="cards map"></div>`;
       const cards = root.querySelector<HTMLDivElement>('.cards')!;
       for (const id of STAGE_ORDER) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'card stage';
         b.dataset.id = id;
+        const open = isStageUnlocked(save, id);
         let title: string;
         let info: string;
-        let side: string;
+        let side = '';
         if (id === 'tutorial') {
           title = 'Tutorial';
           info = 'Belajar geser, lompat, nunduk & jurus · ±45 dtk';
-          side = tutorialDone ? '' : '<span class="badge">Mulai di sini!</span>';
-          if (!tutorialDone) b.classList.add('on');
+          if (!save.tutorialDone) {
+            side = '<span class="badge">Mulai di sini!</span>';
+            b.classList.add('on');
+          }
         } else {
           const def = STAGES[id];
           title = def.name;
-          info = `${Math.round(def.length / CONFIG.runSpeed)} dtk · Rekomendasi: ${DINOS[def.recommended].name}`;
-          const img = portraits[def.recommended];
-          side = img ? `<img class="rec" alt="${DINOS[def.recommended].name}" src="${img}">` : '';
+          if (open) {
+            const n = stageStars(save, id);
+            info = `${'⭐'.repeat(n)}${'☆'.repeat(5 - n)} · ${Math.round(def.length / CONFIG.runSpeed)} dtk`;
+            const img = portraits[def.recommended];
+            side = img ? `<img class="rec" alt="Rekomendasi ${DINOS[def.recommended].name}" src="${img}">` : '';
+          } else {
+            info = `🔒 Butuh ${UNLOCKS.stage[id]}★`;
+            b.classList.add('locked');
+            b.disabled = true;
+          }
         }
-        b.innerHTML = `<span class="ph">${ICON[id]}</span><span class="txt"><b>${title}</b><small>${info}</small></span>${side}`;
-        b.addEventListener('click', () => onPick(id), { once: true });
+        b.innerHTML = `<span class="ph">${open ? ICON[id] : '🔒'}</span><span class="txt"><b>${title}</b><small>${info}</small></span>${side}`;
+        if (open) b.addEventListener('click', () => onPick(id), { once: true });
         cards.append(b);
       }
       root.classList.add('show');

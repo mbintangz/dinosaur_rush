@@ -5,7 +5,7 @@ import { countdownValue, progress, type GameState } from '../logic/game';
 export interface Hud {
   update(s: GameState): void;
   setFps(fps: number | null): void;
-  showOverlay(opts: { title: string; subtitle?: string; button: string; onPress: () => void; alt?: OverlayButton | readonly OverlayButton[] }): void;
+  showOverlay(opts: { title: string; subtitle?: string; button: string; onPress: () => void; alt?: OverlayButton | readonly OverlayButton[]; extra?: HTMLElement }): void;
   hideOverlay(): void;
   /** Meter goyang: SA ditolak karena belum penuh. */
   denied(): void;
@@ -23,7 +23,7 @@ export interface OverlayButton {
 export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HTMLElement, onPause: () => void): Hud {
   root.innerHTML = `
     <div class="top">
-      <div class="hearts" aria-label="nyawa"></div>
+      <div class="col"><div class="hearts" aria-label="nyawa"></div><div class="eggs" aria-label="telur">🥚 0</div></div>
       <div class="bar"><div class="seg"><div></div></div><div class="seg"><div></div></div><div class="seg w3"><div></div></div></div>
       <button class="pause" type="button" aria-label="Jeda">⏸</button>
     </div>
@@ -38,6 +38,8 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
   const bannerEl = root.querySelector<HTMLDivElement>('.banner')!;
   const vignette = document.querySelector<HTMLDivElement>('#vignette');
   let lastWave = -1;
+  let lastEggs = -1;
+  const eggsEl = root.querySelector<HTMLDivElement>('.eggs')!;
   let lastVig = '';
   const meter = root.querySelector<HTMLDivElement>('.meter')!;
   const fill = root.querySelector<HTMLDivElement>('.meter .fill')!;
@@ -65,6 +67,16 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
         const h = Math.max(0, s.player.hearts);
         hearts.textContent = '❤️'.repeat(h) + '🤍'.repeat(CONFIG.maxHearts - h);
       }
+      if (s.runStats.eggs !== lastEggs) {
+        if (s.runStats.eggs > lastEggs && lastEggs >= 0) {
+          eggsEl.classList.remove('bump');
+          void eggsEl.offsetWidth;
+          eggsEl.classList.add('bump');
+        }
+        lastEggs = s.runStats.eggs;
+        eggsEl.textContent = `🥚 ${lastEggs}`;
+      }
+      eggsEl.hidden = s.eggs.length === 0;
       const pct = Math.round(progress(s) * 1000) / 10;
       if (pct !== lastPct) {
         lastPct = pct;
@@ -117,7 +129,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       void meter.offsetWidth; // restart animasi
       meter.classList.add('denied');
     },
-    showOverlay({ title, subtitle, button, onPress, alt }) {
+    showOverlay({ title, subtitle, button, onPress, alt, extra }) {
       overlay.innerHTML = '';
       const h = document.createElement('h1');
       h.textContent = title;
@@ -128,6 +140,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
         p.style.cssText = 'margin:0;max-width:300px;font-size:17px;line-height:1.5;opacity:.95';
         overlay.append(p);
       }
+      if (extra) overlay.append(extra);
       const b = document.createElement('button');
       b.textContent = button;
       b.addEventListener('click', onPress, { once: true });
