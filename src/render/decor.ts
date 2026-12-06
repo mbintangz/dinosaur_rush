@@ -1,0 +1,188 @@
+import * as THREE from 'three';
+import { createRng } from '../logic/rng';
+import { disposeObject } from './dispose';
+import { toon } from './materials';
+import type { DecorType, Theme } from './themes';
+
+const TRACK_HALF = 3.3;
+const NEAR_ROWS = 18;
+const NEAR_SPACING = 8;
+const FAR_ROWS = 6;
+const FAR_SPACING = 24;
+const STRIP_DEPTH = 5;
+/** Strip (sungai/lumpur/rawa) yang di-pool; jarak antar strip ≥ 100 u, kelihatan ≤ 75 u. */
+const STRIP_POOL = 2;
+/** Objek di belakang kamera masih kelihatan segini. */
+const BEHIND = 10;
+
+interface Slot {
+  type: number;
+  index: number;
+  baseZ: number;
+  x: number;
+  rotY: number;
+  scale: number;
+}
+
+export interface Decor {
+  update(distance: number): void;
+  dispose(): void;
+}
+
+function pickType(types: readonly DecorType[], r: number): number {
+  const total = types.reduce((a, t) => a + t.weight, 0);
+  let acc = 0;
+  for (let i = 0; i < types.length; i++) {
+    acc += types[i].weight / total;
+    if (r < acc) return i;
+  }
+  return types.length - 1;
+}
+
+function plankTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 32;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = i % 2 ? '#9c6b3c' : '#a8774a';
+    g.fillRect(0, i * 8, 64, 8);
+    g.fillStyle = '#6e4724';
+    g.fillRect(0, i * 8 + 7, 64, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  return tex;
+}
+
+function buildStrip(theme: Theme): THREE.Object3D {
+  const g = new THREE.Group();
+  const mat =
+    theme.strip === 'mud'
+      ? new THREE.MeshStandardMaterial({ color: theme.stripColor, roughness: 0.25, metalness: 0.1 })
+      : toon(theme.stripColor);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(80, STRIP_DEPTH), mat);
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -0.006;
+  g.add(water);
+  const rnd = createRng(theme.stripEvery);
+  if (theme.strip === 'river') {
+    // jembatan papan di atas jalur
+    const bridge = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_HALF * 2 + 0.4, STRIP_DEPTH), new THREE.MeshToonMaterial({ map: plankTexture() }));
+    bridge.rotation.x = -Math.PI / 2;
+    bridge.position.y = 0.012;
+    g.add(bridge);
+    const post = toon(0x6e4724);
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 6), post);
+        p.position.set(sx * (TRACK_HALF + 0.35), 0.35, sz * (STRIP_DEPTH / 2 - 0.3));
+        g.add(p);
+      }
+  } else {
+    const extra = theme.strip === 'mud' ? toon(0x8a5a33) : toon(0x5fae4a);
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? 1 : -1;
+      const x = side * (TRACK_HALF + 0.8 + rnd() * 9);
+      const z = (rnd() - 0.5) * (STRIP_DEPTH - 1);
+      const m =
+        theme.strip === 'mud'
+          ? new THREE.Mesh(new THREE.SphereGeometry(0.18 + rnd() * 0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), extra)
+          : new THREE.Mesh(new THREE.CylinderGeometry(0.4 + rnd() * 0.3, 0.4, 0.04, 10, 1, false, 0.4, Math.PI * 1.8), extra);
+      m.position.set(x, 0, z);
+      g.add(m);
+    }
+  }
+  return g;
+}
+
+/** Dekor pinggir jalur (InstancedMesh per bagian, di-recycle) + strip sungai/lumpur/rawa. */
+export function createDecor(scene: THREE.Scene, theme: Theme): Decor {
+  const root = new THREE.Group();
+  scene.add(root);
+  const rnd = createRng(7);
+
+  const slots: Slot[] = [];
+  const counts = theme.decor.map(() => 0);
+  const addSlots = (rows: number, spacing: number, far: boolean) => {
+    const candidates = theme.decor.map((t, i) => ({ t, i })).filter((c) => !!c.t.far === far);
+    for (let r = 0; r < rows; r++)
+      for (const side of [-1, 1]) {
+        const pick = candidates[pickType(candidates.map((c) => c.t), rnd())].i;
+        const [s0, s1] = theme.decor[pick].size;
+        slots.push({
+          type: pick,
+          index: counts[pick]++,
+          baseZ: r * spacing + rnd() * spacing * 0.6,
+          x: side * (far ? 13 + rnd() * 9 : TRACK_HALF + 1.4 + rnd() * 4),
+          rotY: rnd() * Math.PI * 2,
+          scale: s0 + rnd() * (s1 - s0),
+        });
+      }
+  };
+  addSlots(NEAR_ROWS, NEAR_SPACING, false);
+  addSlots(FAR_ROWS, FAR_SPACING, true);
+
+  // Satu InstancedMesh per bagian per tipe.
+  const meshes: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[][] = theme.decor.map((t, ti) =>
+    t.parts.map((p) => {
+      const mesh = new THREE.InstancedMesh(p.geo(), toon(p.color), Math.max(1, counts[ti]));
+      mesh.count = counts[ti];
+      mesh.frustumCulled = false; // posisi instance berubah tiap frame
+      root.add(mesh);
+      const local = new THREE.Matrix4().compose(
+        new THREE.Vector3(...p.pos),
+        new THREE.Quaternion(),
+        new THREE.Vector3(...(p.scale ?? [1, 1, 1])),
+      );
+      return { mesh, local };
+    }),
+  );
+
+  const strips = Array.from({ length: STRIP_POOL }, () => {
+    const s = buildStrip(theme);
+    root.add(s);
+    return s;
+  });
+
+  const m = new THREE.Matrix4();
+  const out = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const pos = new THREE.Vector3();
+  const scl = new THREE.Vector3();
+  const nearLoop = NEAR_ROWS * NEAR_SPACING;
+  const farLoop = FAR_ROWS * FAR_SPACING;
+
+  return {
+    update(distance) {
+      for (const s of slots) {
+        const loop = theme.decor[s.type].far ? farLoop : nearLoop;
+        const z = (((s.baseZ - distance) % loop) + loop) % loop;
+        pos.set(s.x, 0, -(z - BEHIND));
+        q.setFromAxisAngle(up, s.rotY);
+        scl.setScalar(s.scale);
+        m.compose(pos, q, scl);
+        for (const part of meshes[s.type]) {
+          out.multiplyMatrices(m, part.local);
+          part.mesh.setMatrixAt(s.index, out);
+        }
+      }
+      for (const parts of meshes) for (const p of parts) p.mesh.instanceMatrix.needsUpdate = true;
+
+      // strip berikutnya: kelipatan stripEvery (mulai di 0.6 × stripEvery)
+      const first = theme.stripEvery * 0.6;
+      const k0 = Math.max(0, Math.ceil((distance - BEHIND - STRIP_DEPTH - first) / theme.stripEvery));
+      strips.forEach((st, i) => {
+        const z = first + (k0 + i) * theme.stripEvery;
+        st.position.z = -(z - distance);
+        st.visible = z - distance < 90;
+      });
+    },
+    dispose() {
+      scene.remove(root);
+      disposeObject(root);
+    },
+  };
+}

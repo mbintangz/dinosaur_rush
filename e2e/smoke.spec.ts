@@ -13,9 +13,11 @@ test('game kebuka di HP, bisa mulai lari tanpa error', async ({ page }) => {
 
   await page.goto('/?seed=42&len=100');
 
-  // Sejak Sprint 2 layar pertama = pilih dino.
+  // Sejak Sprint 4: pilih stage -> pilih dino -> Gas!
   const select = page.locator('#select');
   await expect(select).toBeVisible();
+  await expect(select).toContainText('Dinosaur Rush');
+  await select.locator('.card.stage[data-id=land]').click();
   await expect(select).toContainText('Pilih dino');
 
   const canvas = page.locator('#game');
@@ -31,4 +33,11 @@ test('game kebuka di HP, bisa mulai lari tanpa error', async ({ page }) => {
   await expect(page.locator('#hud')).not.toBeEmpty();
 
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('tutorial bisa dimulai dan prompt pertama muncul', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#select .card.stage[data-id=tutorial]').click();
+  await expect(page.locator('#tprompt')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#tprompt')).toContainText('kiri atau kanan');
 });

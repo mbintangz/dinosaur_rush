@@ -17,25 +17,31 @@ export interface Obstacle {
 
 const START_Z = 30;
 const END_MARGIN = 30;
-/** Bobot jenis rintangan (total 100). */
-const KIND_WEIGHTS: readonly [ObstacleKind, number][] = [
-  ['rock', 30],
-  ['block', 25],
-  ['low', 25],
-  ['high', 20],
-];
+/** Bobot default jenis rintangan (total 100). */
+export const DEFAULT_KIND_WEIGHTS: Readonly<Record<ObstacleKind, number>> = { rock: 30, block: 25, low: 25, high: 20 };
+const KIND_ORDER: readonly ObstacleKind[] = ['rock', 'block', 'low', 'high'];
+const MAX_P_DOUBLE = 0.85;
 
-function pickKind(r: number): ObstacleKind {
+function pickKind(r: number, weights: Readonly<Record<ObstacleKind, number>>): ObstacleKind {
+  const total = KIND_ORDER.reduce((a, k) => a + weights[k], 0);
   let acc = 0;
-  for (const [kind, w] of KIND_WEIGHTS) {
-    acc += w / 100;
+  for (const kind of KIND_ORDER) {
+    acc += weights[kind] / total;
     if (r < acc) return kind;
   }
-  return KIND_WEIGHTS[KIND_WEIGHTS.length - 1][0];
+  return KIND_ORDER[KIND_ORDER.length - 1];
 }
+
+export interface TrackOptions {
+  readonly kindWeights?: Readonly<Record<ObstacleKind, number>>;
+  readonly pDoubleBonus?: number;
+}
+
 const LANES: readonly Lane[] = [0, 1, 2];
 
-export function generateTrack(seed: number, length: number): Obstacle[] {
+export function generateTrack(seed: number, length: number, opts: TrackOptions = {}): Obstacle[] {
+  const weights = opts.kindWeights ?? DEFAULT_KIND_WEIGHTS;
+  const bonus = opts.pDoubleBonus ?? 0;
   const rnd = createRng(seed);
   const int = (min: number, max: number) => min + Math.floor(rnd() * (max - min + 1));
   const out: Obstacle[] = [];
@@ -49,11 +55,11 @@ export function generateTrack(seed: number, length: number): Obstacle[] {
     // Baris pertama wave ini juga dijaga jaraknya dari baris terakhir wave sebelumnya.
     const prevZ = out.length ? out[out.length - 1].z : -Infinity;
     for (let z = Math.max(Math.ceil(first), prevZ + spec.gapMin); z < last || (wave === 2 && z <= last); z += int(spec.gapMin, spec.gapMax)) {
-      const count = rnd() < spec.pDouble ? 2 : 1;
+      const count = rnd() < Math.min(MAX_P_DOUBLE, spec.pDouble + bonus) ? 2 : 1;
       const lanes = [...LANES];
       for (let i = 0; i < count; i++) {
         const lane = lanes.splice(int(0, lanes.length - 1), 1)[0];
-        out.push({ id: id++, lane, z, kind: pickKind(rnd()), wave });
+        out.push({ id: id++, lane, z, kind: pickKind(rnd(), weights), wave });
       }
     }
   }

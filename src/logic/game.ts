@@ -16,13 +16,30 @@ import {
 } from './player';
 import { generateTrack, isBreakableByBa, type Obstacle } from './track';
 import { waveAt, waveBounds, type WaveIndex } from './waves';
+import { STAGES, type StageId } from './stages';
+import { TUTORIAL, TUTORIAL_STEPS, createTutorialState, tutorialStepZ, tutorialTrack, type TutorialState } from './tutorial';
 
 /** 'gameover' disimpan buat mode lain nanti; sejak Sprint 3 nyawa habis = 'waveFailed'. */
 export type Status = 'running' | 'paused' | 'countdown' | 'gameover' | 'waveFailed' | 'finished';
 
 export interface GameEvent {
-  readonly type: 'hit' | 'gameover' | 'finished' | 'break' | 'baStart' | 'saStart' | 'saDenied' | 'waveStart' | 'waveFailed' | 'caught';
+  readonly type:
+    | 'hit'
+    | 'gameover'
+    | 'finished'
+    | 'break'
+    | 'baStart'
+    | 'saStart'
+    | 'saDenied'
+    | 'waveStart'
+    | 'waveFailed'
+    | 'caught'
+    | 'tutorialPrompt'
+    | 'tutorialStepDone'
+    | 'tutorialDone';
   readonly wave?: WaveIndex;
+  /** Index step tutorial (event tutorial*). */
+  readonly step?: number;
   readonly obstacleId?: number;
   readonly lane?: Lane;
   readonly z?: number;
@@ -30,6 +47,7 @@ export interface GameEvent {
 
 export interface GameState {
   readonly seed: number;
+  readonly stageId: StageId;
   readonly stageLength: number;
   readonly distance: number;
   readonly player: PlayerState;
@@ -50,6 +68,8 @@ export interface GameState {
   readonly waveSnapshot: WaveSnapshot;
   /** Jarak awan debu meteor ke dino (wave 3), null kalau nggak aktif. */
   readonly chaserGap: number | null;
+  /** Mesin step tutorial; null di stage biasa. */
+  readonly tutorial: TutorialState | null;
 }
 
 export interface WaveSnapshot {
@@ -64,13 +84,25 @@ export interface WaveSnapshot {
 /** Setengah lebar zona tabrakan di sumbu z. */
 const HIT_RANGE = 0.8;
 
-export function createGame(seed: number, stageLength: number = CONFIG.stageLength, dino: DinoId = 'bronto'): GameState {
+export function createGame(seed: number, stageLength?: number, dino: DinoId = 'bronto', stage: StageId = 'land'): GameState {
+  if (stage === 'tutorial') {
+    const t = tutorialTrack();
+    // announcedWave 0: tutorial nggak punya banner wave.
+    return { ...baseGame(seed, t.length, dino, 'tutorial', t.obstacles), announcedWave: 0, tutorial: createTutorialState() };
+  }
+  const def = STAGES[stage];
+  const length = stageLength ?? def.length;
+  return baseGame(seed, length, dino, stage, generateTrack(seed, length, def));
+}
+
+function baseGame(seed: number, length: number, dino: DinoId, stage: StageId, obstacles: Obstacle[]): GameState {
   return {
     seed,
-    stageLength,
+    stageId: stage,
+    stageLength: length,
     distance: 0,
     player: createPlayer(dino),
-    obstacles: generateTrack(seed, stageLength),
+    obstacles,
     status: 'running',
     hitIds: new Set(),
     brokenIds: new Set(),
@@ -80,6 +112,7 @@ export function createGame(seed: number, stageLength: number = CONFIG.stageLengt
     announcedWave: -1,
     waveSnapshot: { wave: 0, distance: 0, meter: 0, hitIds: new Set(), brokenIds: new Set(), passedCount: 0 },
     chaserGap: null,
+    tutorial: null,
   };
 }
 
@@ -103,9 +136,10 @@ export function retryWave(s: GameState): GameState {
 }
 
 /** Jalur kena yang sama untuk tabrakan & awan debu: maks 1 nyawa per step (kesandung = kebal). */
-function applyHit(player: PlayerState, events: GameEvent[]): { player: PlayerState; failed: boolean } {
+function applyHit(player: PlayerState, events: GameEvent[], free = false): { player: PlayerState; failed: boolean } {
   if (isStumbling(player)) return { player, failed: false };
-  const p = { ...player, hearts: player.hearts - 1, stumbleT: 0, jumpT: null, duckT: null, baT: null };
+  // Tutorial: efek kena tetap ada, nyawa nggak berkurang.
+  const p = { ...player, hearts: player.hearts - (free ? 0 : 1), stumbleT: 0, jumpT: null, duckT: null, baT: null };
   events.push({ type: 'hit' });
   return { player: p, failed: p.hearts <= 0 };
 }
@@ -187,12 +221,19 @@ export function stepGame(
   }
   if (s.status !== 'running') return { state: s, events: [] };
 
-  const dt = Math.min(Math.max(rawDt, 0), CONFIG.maxDt);
+  let tut = s.tutorial;
+  const dt = Math.min(Math.max(rawDt, 0), CONFIG.maxDt) * (tut ? tut.timeScale : 1);
   const events: GameEvent[] = [];
 
-  // 1. gerak, lalu serangan
+  // 1. gerak, lalu serangan (tutorial: input yang benar menyelesaikan step)
   let player = s.player;
-  for (const c of commands) {
+  let cmds = commands;
+  if (tut && !tut.done) {
+    const r = tutorialCommands(tut, s.distance, commands, events);
+    tut = r.tut;
+    cmds = r.commands;
+  }
+  for (const c of cmds) {
     if (c === 'ba' || c === 'sa') {
       const before = player;
       const r = applyAttackCommand(player, c);
@@ -206,7 +247,15 @@ export function stepGame(
   // 2. maju
   const atk = activeAttack(player);
   const speed = CONFIG.runSpeed * (atk ? atk.def.speedFactor : 1) * (isStumbling(player) ? CONFIG.stumbleSpeedFactor : 1);
-  const distance = s.distance + speed * dt;
+  let distance = s.distance + speed * dt;
+  let chaserGap = s.chaserGap;
+  if (tut) {
+    const r = stepTutorial(tut, distance, dt, player, events);
+    tut = r.tut;
+    distance = r.distance;
+    player = r.player;
+    chaserGap = r.chaserGap ?? null;
+  }
   const prevPlayer = player;
   player = updatePlayer(player, dt);
 
@@ -232,7 +281,7 @@ export function stepGame(
 
       hitIds = new Set(hitIds).add(o.id);
       // Saat kesandung kebal: rintangan yang ditabrak cuma "dihabiskan", nyawa nggak berkurang.
-      const r = applyHit(player, events);
+      const r = applyHit(player, events, tut !== null);
       player = r.player;
       if (r.failed) {
         failed = true;
@@ -242,8 +291,7 @@ export function stepGame(
   }
 
   // 4b. awan debu (wave 3): ikut kecepatan dino; ketangkep = kena
-  let chaserGap = s.chaserGap;
-  if (chaserGap !== null && !failed) {
+  if (chaserGap !== null && !failed && !tut) {
     const c = stepChaser(chaserGap, speed, dt);
     chaserGap = c.gap;
     if (c.caught) {
@@ -269,7 +317,7 @@ export function stepGame(
   let wave = s.wave;
   let announcedWave = s.announcedWave;
   let waveSnapshot = s.waveSnapshot;
-  const nowWave = status === 'running' ? waveAt(s.stageLength, Math.min(distance, s.stageLength - 1e-6)) : s.wave;
+  const nowWave = tut ? s.wave : status === 'running' ? waveAt(s.stageLength, Math.min(distance, s.stageLength - 1e-6)) : s.wave;
   if (nowWave > announcedWave) {
     wave = nowWave;
     announcedWave = nowWave;
@@ -278,9 +326,10 @@ export function stepGame(
     waveSnapshot = { wave, distance: waveBounds(s.stageLength, wave).start, meter: player.meter, hitIds, brokenIds, passedCount };
   }
 
-  if (status === 'running' && distance >= s.stageLength) {
+  if (status === 'running' && distance >= s.stageLength && (!tut || tut.done)) {
     status = 'finished';
     events.push({ type: 'finished' });
+    if (tut) events.push({ type: 'tutorialDone' });
   }
 
   return {
@@ -296,9 +345,79 @@ export function stepGame(
       announcedWave,
       waveSnapshot,
       chaserGap,
+      tutorial: tut,
     },
     events,
   };
+}
+
+/**
+ * Input benar di step tutorial: geser lajur langsung jalan; lompat/nunduk/serang disimpan lalu
+ * dijalankan otomatis di titik tahan supaya pasti lolos.
+ */
+function tutorialCommands(
+  t: TutorialState,
+  distance: number,
+  commands: readonly Command[],
+  events: GameEvent[],
+): { tut: TutorialState; commands: readonly Command[] } {
+  let tut = t;
+  const out: Command[] = [];
+  const expects = TUTORIAL_STEPS[tut.step].expects;
+  for (const c of commands) {
+    if (tut.prompted && !tut.satisfied && expects?.includes(c)) {
+      events.push({ type: 'tutorialStepDone', step: tut.step });
+      if (c === 'left' || c === 'right') {
+        tut = { ...tut, satisfied: true, timeScale: 1 };
+        out.push(c);
+      } else tut = { ...tut, satisfied: true, pending: c };
+    } else out.push(c);
+  }
+  if (tut.pending && distance >= tutorialStepZ(tut.step) - TUTORIAL.holdAhead - 1e-6) {
+    out.push(tut.pending);
+    tut = { ...tut, pending: null, timeScale: 1 };
+  }
+  return { tut, commands: out };
+}
+
+/** Prompt, perlambatan, tahan sebelum rintangan, dan pindah step. */
+function stepTutorial(
+  t: TutorialState,
+  distance: number,
+  dt: number,
+  player: PlayerState,
+  events: GameEvent[],
+): { tut: TutorialState; distance: number; player: PlayerState; chaserGap?: number } {
+  if (t.done) return { tut: t, distance, player };
+  const step = TUTORIAL_STEPS[t.step];
+  const z = tutorialStepZ(t.step);
+  let tut = t;
+  let chaserGap: number | undefined;
+
+  // Belum dijawab benar: berhenti sebelum rintangan, jadi nggak bisa kelewat (nggak pernah softlock).
+  if (step.expects && (!tut.satisfied || tut.pending)) distance = Math.min(distance, z - TUTORIAL.holdAhead);
+
+  if (!tut.prompted && distance >= z - TUTORIAL.promptAhead) {
+    tut = { ...tut, prompted: true, timeScale: step.expects ? TUTORIAL.slowScale : 1, stepT: 0 };
+    if (step.setMeter !== undefined) player = { ...player, meter: step.setMeter };
+    events.push({ type: 'tutorialPrompt', step: tut.step });
+  } else if (tut.prompted) tut = { ...tut, stepT: tut.stepT + dt };
+
+  if (step.expects === null && tut.prompted && !tut.satisfied) {
+    if (tut.stepT >= TUTORIAL.autoStepTime) {
+      tut = { ...tut, satisfied: true };
+      events.push({ type: 'tutorialStepDone', step: tut.step });
+    } else chaserGap = TUTORIAL.chaserShowGap;
+  }
+
+  // Lanjut ke step berikutnya setelah rintangan step ini terlewati.
+  if (tut.satisfied && (step.obstacles.length === 0 || distance > z + HIT_RANGE)) {
+    const next = tut.step + 1;
+    tut = next >= TUTORIAL_STEPS.length
+      ? { ...tut, done: true, timeScale: 1 }
+      : { ...createTutorialState(), step: next };
+  }
+  return { tut, distance, player, chaserGap };
 }
 
 export function setPaused(s: GameState, paused: boolean): GameState {

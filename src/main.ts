@@ -7,6 +7,10 @@ import { dinoPortraits } from './render/preview';
 import { createScene } from './render/scene';
 import { createHud } from './ui/hud';
 import { createSelect } from './ui/select';
+import { createStageSelect } from './ui/stageSelect';
+import { createTutorialPrompt, type Gesture } from './ui/tutorialPrompt';
+import { isStageId, STAGES, type StageId } from './logic/stages';
+import { TUTORIAL_STEPS, type TutorialStepId } from './logic/tutorial';
 
 // Param debug (khusus tes): ?len=100 stage pendek, ?seed=42 track tetap, ?fps=1 tampilkan FPS.
 const params = new URLSearchParams(location.search);
@@ -19,6 +23,11 @@ const debugMeter = Math.min(SA_METER_MAX, Math.max(0, Number(params.get('meter')
 const debugHearts = Math.min(3, Math.max(0, Math.floor(Number(params.get('hearts')) || 0)));
 // ?start=200 -> mulai di jarak tertentu (buat ngetes wave 3 langsung)
 const debugStart = Math.max(0, Number(params.get('start')) || 0);
+// ?stage=land|dirt|forest|tutorial -> lewati layar pilih, langsung main
+const debugStage: StageId | null = (() => {
+  const v = params.get('stage');
+  return isStageId(v) ? v : null;
+})();
 let retried = false;
 
 const DINO_KEY = 'dr.dino';
@@ -30,23 +39,63 @@ let dino: DinoId = (() => {
     return 'bronto';
   }
 })();
-const select = createSelect(document.querySelector('#select')!, dinoPortraits(DINO_IDS));
+const TUTORIAL_KEY = 'dr.tutorialDone';
+const store = {
+  get(k: string): string | null {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null; // mode privat
+    }
+  },
+  set(k: string, v: string) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* mode privat: abaikan */
+    }
+  },
+};
+let tutorialDone = store.get(TUTORIAL_KEY) === '1';
+let stage: StageId = debugStage ?? 'land';
+
+const portraits = dinoPortraits(DINO_IDS);
+const selectRoot = document.querySelector<HTMLElement>('#select')!;
+const select = createSelect(selectRoot, portraits);
+const stageSelect = createStageSelect(selectRoot, portraits);
+const prompt = createTutorialPrompt(document.querySelector('#tprompt')!);
+
+const GESTURE: Record<TutorialStepId, Gesture> = { lane: 'swipe-lr', jump: 'swipe-up', duck: 'swipe-down', ba: 'tap', sa: 'hold', chaser: null };
+const KEYS: Record<TutorialStepId, string> = {
+  lane: 'PC: ← / →',
+  jump: 'PC: ↑ / W',
+  duck: 'PC: ↓ / S',
+  ba: 'PC: Spasi',
+  sa: 'PC: Shift',
+  chaser: '',
+};
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const hud = createHud(document.querySelector('#hud')!, document.querySelector('#overlay')!, document.querySelector('#countdown')!, () => pause());
 const view = createScene(canvas);
 const input = createInput(canvas);
+// ?debug=1 -> window.drView buat QA (cek kebocoran GPU saat ganti tema)
+if (params.get('debug') === '1') (window as unknown as { drView: typeof view }).drView = view;
 
 const newSeed = () => fixedSeed ?? Math.floor(Math.random() * 2 ** 31);
-let state: GameState = setPaused(createGame(newSeed(), debugLen), true);
+let state: GameState = setPaused(createGame(newSeed(), debugLen, dino, stage), true);
 let started = false;
 
 /** Mulai lari baru. Layar "Gas!" pertama langsung jalan; restart lewat hitung mundur. */
 function startRun(withCountdown: boolean) {
-  const g = createGame(newSeed(), debugLen, dino);
+  // Tutorial selalu pakai Bronto (keputusan Rukia), pilihan dino tersimpan nggak diubah.
+  const runDino: DinoId = stage === 'tutorial' ? 'bronto' : dino;
+  const g = createGame(newSeed(), stage === 'tutorial' ? undefined : debugLen, runDino, stage);
   const fresh = { ...g, distance: Math.min(debugStart, g.stageLength - 1), player: { ...g.player, meter: debugMeter || g.player.meter, hearts: debugHearts || g.player.hearts } };
   retried = false;
-  view.setDino(dino);
+  view.setDino(runDino);
+  view.setTheme(stage === 'tutorial' ? 'land' : STAGES[stage].theme);
+  prompt.hide();
   state = withCountdown ? startCountdown(fresh) : fresh;
   view.reset();
   input.drain();
@@ -55,18 +104,39 @@ function startRun(withCountdown: boolean) {
   started = true;
 }
 
-/** Layar pilih dino; withCountdown = dari layar Coba lagi/Tamat. */
+/** Layar pilih stage (layar pertama). Tutorial langsung main; stage lain lewat pilih dino. */
+function pickStage() {
+  hud.hideOverlay();
+  prompt.hide();
+  select.hide();
+  stageSelect.show({
+    tutorialDone,
+    onPick: (id) => {
+      stage = id;
+      view.setTheme(id === 'tutorial' ? 'land' : STAGES[id].theme);
+      if (id === 'tutorial') {
+        stageSelect.hide();
+        startRun(true);
+      } else pickDino(true);
+    },
+  });
+}
+
+/** Layar pilih dino: dino rekomendasi stage dipilih duluan (pilihan tetap bebas). */
 function pickDino(withCountdown: boolean) {
   hud.hideOverlay();
-  select.show(dino, (id) => {
-    dino = id;
-    try {
-      localStorage.setItem(DINO_KEY, id);
-    } catch {
-      /* mode privat: abaikan */
-    }
-    startRun(withCountdown);
-  });
+  prompt.hide();
+  if (stage === 'tutorial') return pickStage();
+  const def = STAGES[stage];
+  select.show(
+    def.recommended,
+    (id) => {
+      dino = id;
+      store.set(DINO_KEY, id);
+      startRun(withCountdown);
+    },
+    { recommended: def.recommended, stageName: def.name, onBack: pickStage },
+  );
 }
 
 function pause() {
@@ -82,7 +152,8 @@ function resume() {
 }
 
 view.setDino(dino);
-pickDino(false);
+if (debugStage) startRun(false);
+else pickStage();
 
 window.addEventListener('resize', () => view.resize());
 
@@ -134,7 +205,10 @@ function handle(e: GameEvent) {
         input.drain();
         hud.hideOverlay();
       },
-      alt: { label: 'Ganti dino', onPress: () => pickDino(true) },
+      alt: [
+        { label: 'Ganti dino', onPress: () => pickDino(true) },
+        { label: 'Pilih stage', onPress: pickStage },
+      ],
     });
   } else if (e.type === 'gameover') {
     navigator.vibrate?.([60, 60, 120]);
@@ -143,7 +217,24 @@ function handle(e: GameEvent) {
       subtitle: 'Nyawamu habis. Ayo lari lagi!',
       button: 'Ulangi',
       onPress: () => startRun(true),
-      alt: { label: 'Ganti dino', onPress: () => pickDino(true) },
+      alt: { label: 'Pilih stage', onPress: pickStage },
+    });
+  } else if (e.type === 'tutorialPrompt' && e.step !== undefined) {
+    const st = TUTORIAL_STEPS[e.step];
+    prompt.show(st.prompt, GESTURE[st.id], KEYS[st.id] || undefined);
+    navigator.vibrate?.(30);
+  } else if (e.type === 'tutorialStepDone') {
+    prompt.hide();
+  } else if (e.type === 'tutorialDone') {
+    tutorialDone = true;
+    store.set(TUTORIAL_KEY, '1');
+  } else if (e.type === 'finished' && state.stageId === 'tutorial') {
+    hud.showOverlay({
+      title: 'Siap!',
+      subtitle: 'Kamu udah jago. Pilih stage pertamamu!',
+      button: 'Pilih stage',
+      onPress: pickStage,
+      alt: { label: 'Ulangi tutorial', onPress: () => startRun(true) },
     });
   } else if (e.type === 'finished') {
     hud.showOverlay({
@@ -151,7 +242,10 @@ function handle(e: GameEvent) {
       subtitle: 'Kamu lolos dari kepunahan... untuk sekarang 🦕',
       button: 'Main lagi',
       onPress: () => startRun(true),
-      alt: { label: 'Ganti dino', onPress: () => pickDino(true) },
+      alt: [
+        { label: 'Ganti dino', onPress: () => pickDino(true) },
+        { label: 'Pilih stage', onPress: pickStage },
+      ],
     });
   }
 }
