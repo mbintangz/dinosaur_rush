@@ -79,15 +79,16 @@ test('huge dt is clamped (no tunnelling)', () => {
   expect(r.state.distance).toBeCloseTo(0.5);
 });
 
-test('third hit -> gameover, further steps do nothing', () => {
+test('third hit -> waveFailed (no gameover any more), further steps do nothing', () => {
   const s: GameState = {
     ...createGame(1),
     player: { ...createPlayer(), hearts: 1 },
     obstacles: [{ id: 1, lane: 1, z: 2, kind: 'block', wave: 0 }],
   };
   const r = run(s, 1);
-  expect(r.state.status).toBe('gameover');
-  expect(r.events.some((e) => e.type === 'gameover')).toBe(true);
+  expect(r.state.status).toBe('waveFailed');
+  expect(r.events.some((e) => e.type === 'waveFailed' && e.wave === 0)).toBe(true);
+  expect(r.events.some((e) => e.type === 'gameover')).toBe(false);
   expect(stepGame(r.state, 0.016, []).state.distance).toBe(r.state.distance);
 });
 
@@ -95,7 +96,7 @@ test('reaching stageLength finishes', () => {
   const s: GameState = { ...createGame(1), obstacles: [], distance: 899.95 };
   const r = stepGame(s, 0.016, []);
   expect(r.state.status).toBe('finished');
-  expect(r.events).toEqual([{ type: 'finished' }]);
+  expect(r.events.filter((e) => e.type === 'finished')).toHaveLength(1);
   expect(progress(r.state)).toBe(1);
 });
 

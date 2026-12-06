@@ -1,3 +1,4 @@
+import { CHASER, stepChaser } from './chaser';
 import { CONFIG } from './config';
 import { METER_PER_PASS, METER_PER_ROCK, SA_METER_MAX, type DinoId } from './dinos';
 import {
@@ -14,11 +15,14 @@ import {
   type PlayerState,
 } from './player';
 import { generateTrack, isBreakableByBa, type Obstacle } from './track';
+import { waveAt, waveBounds, type WaveIndex } from './waves';
 
-export type Status = 'running' | 'paused' | 'countdown' | 'gameover' | 'finished';
+/** 'gameover' disimpan buat mode lain nanti; sejak Sprint 3 nyawa habis = 'waveFailed'. */
+export type Status = 'running' | 'paused' | 'countdown' | 'gameover' | 'waveFailed' | 'finished';
 
 export interface GameEvent {
-  readonly type: 'hit' | 'gameover' | 'finished' | 'break' | 'baStart' | 'saStart' | 'saDenied';
+  readonly type: 'hit' | 'gameover' | 'finished' | 'break' | 'baStart' | 'saStart' | 'saDenied' | 'waveStart' | 'waveFailed' | 'caught';
+  readonly wave?: WaveIndex;
   readonly obstacleId?: number;
   readonly lane?: Lane;
   readonly z?: number;
@@ -39,6 +43,22 @@ export interface GameState {
   readonly passedCount: number;
   /** Sisa waktu hitung mundur (detik) saat status 'countdown'. */
   readonly countdownT: number;
+  readonly wave: WaveIndex;
+  /** Wave tertinggi yang sudah diumumkan (waveStart), -1 = belum ada. */
+  readonly announcedWave: number;
+  /** Kondisi di awal wave sekarang, buat "Coba lagi dari Wave N". */
+  readonly waveSnapshot: WaveSnapshot;
+  /** Jarak awan debu meteor ke dino (wave 3), null kalau nggak aktif. */
+  readonly chaserGap: number | null;
+}
+
+export interface WaveSnapshot {
+  readonly wave: WaveIndex;
+  readonly distance: number;
+  readonly meter: number;
+  readonly hitIds: ReadonlySet<number>;
+  readonly brokenIds: ReadonlySet<number>;
+  readonly passedCount: number;
 }
 
 /** Setengah lebar zona tabrakan di sumbu z. */
@@ -56,7 +76,38 @@ export function createGame(seed: number, stageLength: number = CONFIG.stageLengt
     brokenIds: new Set(),
     passedCount: 0,
     countdownT: 0,
+    wave: 0,
+    announcedWave: -1,
+    waveSnapshot: { wave: 0, distance: 0, meter: 0, hitIds: new Set(), brokenIds: new Set(), passedCount: 0 },
+    chaserGap: null,
   };
+}
+
+/** Ulangi dari awal wave yang gagal: posisi, rintangan & meter balik ke snapshot, nyawa penuh, lalu 3-2-1. */
+export function retryWave(s: GameState): GameState {
+  if (s.status !== 'waveFailed') return s;
+  const snap = s.waveSnapshot;
+  return {
+    ...s,
+    distance: snap.distance,
+    hitIds: snap.hitIds,
+    brokenIds: snap.brokenIds,
+    passedCount: snap.passedCount,
+    player: { ...createPlayer(s.player.dino), meter: snap.meter },
+    wave: snap.wave,
+    announcedWave: snap.wave - 1, // banner wave muncul lagi
+    chaserGap: snap.wave === 2 ? CHASER.startGap : null,
+    status: 'countdown',
+    countdownT: CONFIG.countdownStep * CONFIG.countdownSteps,
+  };
+}
+
+/** Jalur kena yang sama untuk tabrakan & awan debu: maks 1 nyawa per step (kesandung = kebal). */
+function applyHit(player: PlayerState, events: GameEvent[]): { player: PlayerState; failed: boolean } {
+  if (isStumbling(player)) return { player, failed: false };
+  const p = { ...player, hearts: player.hearts - 1, stumbleT: 0, jumpT: null, duckT: null, baT: null };
+  events.push({ type: 'hit' });
+  return { player: p, failed: p.hearts <= 0 };
 }
 
 const COUNTDOWN_TOTAL = CONFIG.countdownStep * CONFIG.countdownSteps;
@@ -171,6 +222,7 @@ export function stepGame(
   // 4. tabrakan (SA yang kebal = nggak bisa kena)
   let hitIds = s.hitIds;
   let status: Status = s.status;
+  let failed = false;
   const saShield = atk?.kind === 'sa' && atk.def.invulnerable;
   if (!saShield) {
     for (const o of s.obstacles) {
@@ -180,15 +232,30 @@ export function stepGame(
 
       hitIds = new Set(hitIds).add(o.id);
       // Saat kesandung kebal: rintangan yang ditabrak cuma "dihabiskan", nyawa nggak berkurang.
-      if (isStumbling(player)) continue;
-      player = { ...player, hearts: player.hearts - 1, stumbleT: 0, jumpT: null, duckT: null, baT: null };
-      events.push({ type: 'hit' });
-      if (player.hearts <= 0) {
-        status = 'gameover';
-        events.push({ type: 'gameover' });
+      const r = applyHit(player, events);
+      player = r.player;
+      if (r.failed) {
+        failed = true;
         break;
       }
     }
+  }
+
+  // 4b. awan debu (wave 3): ikut kecepatan dino; ketangkep = kena
+  let chaserGap = s.chaserGap;
+  if (chaserGap !== null && !failed) {
+    const c = stepChaser(chaserGap, speed, dt);
+    chaserGap = c.gap;
+    if (c.caught) {
+      events.push({ type: 'caught' });
+      const r = applyHit(player, events);
+      player = r.player;
+      failed = r.failed;
+    }
+  }
+  if (failed) {
+    status = 'waveFailed';
+    events.push({ type: 'waveFailed', wave: s.wave });
   }
 
   // 5. lewat bersih = +meter (sekali per rintangan)
@@ -198,13 +265,38 @@ export function stepGame(
     if (!hitIds.has(o.id) && !brokenIds.has(o.id)) player = { ...player, meter: Math.min(SA_METER_MAX, player.meter + METER_PER_PASS) };
   }
 
+  // 6. pergantian wave (sekali per wave), simpan snapshot buat retry
+  let wave = s.wave;
+  let announcedWave = s.announcedWave;
+  let waveSnapshot = s.waveSnapshot;
+  const nowWave = status === 'running' ? waveAt(s.stageLength, Math.min(distance, s.stageLength - 1e-6)) : s.wave;
+  if (nowWave > announcedWave) {
+    wave = nowWave;
+    announcedWave = nowWave;
+    events.push({ type: 'waveStart', wave });
+    if (wave === 2 && s.chaserGap === null) chaserGap = CHASER.startGap;
+    waveSnapshot = { wave, distance: waveBounds(s.stageLength, wave).start, meter: player.meter, hitIds, brokenIds, passedCount };
+  }
+
   if (status === 'running' && distance >= s.stageLength) {
     status = 'finished';
     events.push({ type: 'finished' });
   }
 
   return {
-    state: { ...s, distance: Math.min(distance, s.stageLength), player, hitIds, brokenIds, passedCount, status },
+    state: {
+      ...s,
+      distance: Math.min(distance, s.stageLength),
+      player,
+      hitIds,
+      brokenIds,
+      passedCount,
+      status,
+      wave,
+      announcedWave,
+      waveSnapshot,
+      chaserGap,
+    },
     events,
   };
 }
