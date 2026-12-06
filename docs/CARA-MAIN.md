@@ -105,7 +105,7 @@ Tenang, game ini adil: selalu ada paling nggak satu jalur yang bisa dilewati.
 - mecahin tumpukan batu pakai tap (banyak),
 - lewat rintangan tanpa nabrak (sedikit).
 
-Kalau penuh, muncul tulisan **TAHAN!**. Tahan layar buat jurus spesial, selama jurus spesial dino **kebal**. Kalau ditahan pas bar belum penuh, bar-nya goyang tanda belum bisa.
+Kalau penuh, muncul tulisan **TAHAN!**. Tahan layar sebentar (±⅓ detik): **lingkaran kuning** muncul di bawah jempolmu dan ngisi, begitu penuh jurusnya **langsung keluar**, nggak perlu nunggu jari diangkat. Selama jurus spesial dino **kebal**. Kalau ditahan pas bar belum penuh, bar-nya goyang tanda belum bisa.
 
 **Telur emas 🥚** ada di sepanjang jalan. Masuk ke jalurnya dan telurnya keambil sendiri, mau lagi lompat atau nunduk tetap dapat. Jumlahnya kelihatan di bawah hati.
 
@@ -127,11 +127,11 @@ Di wave 3, **awan debu meteor** ngejar dari belakang. Awannya **maju pelan terus
 
 **Kalau hati habis:**
 
-<img src="img/cara-main-07-gagal-wave.jpg" alt="Layar Coba lagi! Mulai lagi dari Wave 2, tombol Ulangi wave, Ganti dino, Pilih stage" width="240">
+<img src="img/cara-main-07-gagal-wave.jpg" alt="Layar Coba lagi! Mulai lagi dari Wave 2, tombol Ulangi wave, Ganti dino (ulang stage), Pilih stage" width="240">
 
 Kamu **nggak** ngulang dari awal stage, cukup dari **awal wave itu** dengan 3 hati penuh. Pilihannya:
 - **Ulangi wave**: lanjut dari awal wave yang gagal (lewat hitung mundur 3-2-1),
-- **Ganti dino**: pilih dino lain, lalu main stage ini dari awal,
+- **Ganti dino (ulang stage)**: pilih dino lain, lalu main stage ini **dari awal** (bukan dari wave itu),
 - **Pilih stage**: balik ke peta.
 
 ## 8. Misi, bintang, dan buka dino baru ⭐
@@ -187,12 +187,12 @@ Habis tamat, muncul layar **Tamat!**: jumlah telur & batu, misi yang berhasil �
 
 ## 11. Istirahat dulu (jeda) ⏸
 
-<img src="img/cara-main-09-jeda.jpg" alt="Layar Jeda: daftar misi dengan progres, tombol Musik dan Suara, tombol Lanjut" width="240">
+<img src="img/cara-main-09-jeda.jpg" alt="Layar Jeda: daftar misi dengan progres, tombol Musik dan Suara, tombol Lanjut, Ulangi, dan Pilih stage" width="240">
 
 - Tekan tombol bulat **⏸** di pojok kanan atas. Layar jeda nunjukin progres misimu dan tombol Musik/Suara. Musiknya juga ikut diam selama jeda.
 - Game **otomatis jeda** kalau pindah app, narik notifikasi, atau layar mati.
 - Tekan **Lanjut**, terus ada hitung mundur **3, 2, 1** (pakai bunyi tik) biar kamu siap dulu.
-- Mau mulai dari awal atau ganti stage? Tekan **Ulangi** atau **Pilih stage** di layar jeda.
+- Mau mulai dari awal atau ganti stage? Tekan **Ulangi** (mulai stage ini dari awal) atau **Pilih stage** (balik ke peta) di layar jeda. Di tutorial tombolnya jadi **Ulangi tutorial**.
 
 ## 12. Pasang di layar utama HP 📲
 
@@ -242,7 +242,9 @@ Di tutorial, tombol PC-nya juga ditulis di bawah petunjuk.
 | Nggak ada suara | Sentuh layar sekali dulu, cek tombol 🎵 Musik / 🔊 Suara di peta atau layar jeda, cek volume media dan mode senyap HP |
 | Grafis jadi jelek terus | Game nurunin kualitas karena sempat berat. Buat ngulang dari kualitas tinggi, hapus data situs (ini juga ngehapus bintang) |
 | Geser nggak kebaca | Geser sedikit lebih tegas ke satu arah. Geseran miring dibaca sesuai arah yang paling dominan |
-| Tahan layar nggak keluar jurus | Bar jurus belum penuh. Pecahin tumpukan batu pakai tap biar cepat penuh |
+| Tahan layar nggak keluar jurus | Bar jurus belum penuh. Pecahin tumpukan batu pakai tap biar cepat penuh. Tahan sampai lingkaran kuning penuh, dan jangan sambil digeser |
+| Mau tap malah keluar jurus | Tapnya kelamaan. Ketuk cepat aja, lepas sebelum lingkaran kuning penuh |
+| Muncul tulisan "Update game dulu ya" | Progres di HP ini dibuat versi game yang lebih baru. Muat ulang halaman biar dapat versi terbaru. Progresmu aman, nggak ditimpa |
 | Tap nggak mecahin rintangan | Serangan biasa cuma bisa mecahin **tumpukan batu**. Rintangan lain dihindari, atau pakai jurus spesial |
 | Bintang / stage yang kebuka hilang | Data browser kehapus atau main di mode Samaran. Sayangnya progres nggak bisa dikembaliin |
 | Nemu bug lain | Ceritain ke tim: HP apa, stage & dino apa, ngapain aja sebelum bug muncul, dan screenshot kalau bisa |
