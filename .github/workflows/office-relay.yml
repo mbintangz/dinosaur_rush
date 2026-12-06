@@ -1,0 +1,49 @@
+# Salin status virtual office (branch office-status, status.json) ke Firebase RTDB biar /office/ realtime.
+# GitHub menjalankan workflow push dari file di commit yang di-push, jadi file ini juga ada di branch
+# office-status (scripts/office-status.sh menjaganya). Salinan di development = sumber yang di-review.
+# Secret cuma lewat env, nggak pernah di-echo; log cuma kode HTTP.
+name: office-relay
+
+on:
+  push:
+    branches: [office-status]
+    paths: [status.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-relay
+  cancel-in-progress: true
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: office-status
+          sparse-checkout: status.json
+          sparse-checkout-cone-mode: false
+      - name: Kirim status.json ke Firebase
+        env:
+          # URL publik (boleh di kode); variable/secret repo menang kalau diisi.
+          FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL || secrets.FIREBASE_DB_URL || 'https://virtual-office-af0ea-default-rtdb.asia-southeast1.firebasedatabase.app' }}
+          FIREBASE_DB_SECRET: ${{ secrets.FIREBASE_DB_SECRET }}
+        run: |
+          if [ -z "${FIREBASE_DB_URL:-}" ] || [ -z "${FIREBASE_DB_SECRET:-}" ]; then
+            echo "::notice::FIREBASE_DB_URL / FIREBASE_DB_SECRET belum diset, relay dilewati"
+            exit 0
+          fi
+          jq -e 'type == "object"' status.json > /dev/null || { echo "::error::status.json bukan objek JSON"; exit 1; }
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -m 20 --retry 2 --retry-all-errors \
+            -X PUT --data-binary @status.json \
+            "${FIREBASE_DB_URL%/}/office/status.json?auth=${FIREBASE_DB_SECRET}" 2>/dev/null || true)
+          if [ "${code:0:1}" = "2" ]; then
+            echo "relay ok HTTP $code"
+          else
+            echo "::error::relay gagal HTTP ${code:-000}"
+            exit 1
+          fi
