@@ -11,7 +11,7 @@ import {
 } from './player';
 import { generateTrack, type Obstacle } from './track';
 
-export type Status = 'running' | 'paused' | 'gameover' | 'finished';
+export type Status = 'running' | 'paused' | 'countdown' | 'gameover' | 'finished';
 
 export interface GameEvent {
   readonly type: 'hit' | 'gameover' | 'finished';
@@ -26,6 +26,8 @@ export interface GameState {
   readonly status: Status;
   /** Rintangan yang sudah "terpakai" (kena atau dilewati saat kebal), tiap id cuma sekali. */
   readonly hitIds: ReadonlySet<number>;
+  /** Sisa waktu hitung mundur (detik) saat status 'countdown'. */
+  readonly countdownT: number;
 }
 
 /** Setengah lebar zona tabrakan di sumbu z. */
@@ -40,7 +42,22 @@ export function createGame(seed: number, stageLength: number = CONFIG.stageLengt
     obstacles: generateTrack(seed, stageLength),
     status: 'running',
     hitIds: new Set(),
+    countdownT: 0,
   };
+}
+
+const COUNTDOWN_TOTAL = CONFIG.countdownStep * CONFIG.countdownSteps;
+
+/** Masuk hitung mundur 3-2-1: game beku & input diabaikan sampai selesai. */
+export function startCountdown(s: GameState): GameState {
+  if (s.status === 'gameover' || s.status === 'finished') return s;
+  return { ...s, status: 'countdown', countdownT: COUNTDOWN_TOTAL };
+}
+
+/** Angka yang ditampilkan (3, 2, 1), atau null kalau bukan hitung mundur. */
+export function countdownValue(s: GameState): number | null {
+  if (s.status !== 'countdown') return null;
+  return Math.max(1, Math.ceil(s.countdownT / CONFIG.countdownStep - 1e-9));
 }
 
 function avoids(p: PlayerState, o: Obstacle): boolean {
@@ -59,6 +76,12 @@ export function stepGame(
   rawDt: number,
   commands: readonly Command[],
 ): { state: GameState; events: GameEvent[] } {
+  if (s.status === 'countdown') {
+    const left = s.countdownT - Math.min(Math.max(rawDt, 0), CONFIG.maxDt);
+    return left > 0
+      ? { state: { ...s, countdownT: left }, events: [] }
+      : { state: { ...s, countdownT: 0, status: 'running' }, events: [] };
+  }
   if (s.status !== 'running') return { state: s, events: [] };
 
   const dt = Math.min(Math.max(rawDt, 0), CONFIG.maxDt);
@@ -100,8 +123,9 @@ export function stepGame(
 }
 
 export function setPaused(s: GameState, paused: boolean): GameState {
-  if (paused && s.status === 'running') return { ...s, status: 'paused' };
-  if (!paused && s.status === 'paused') return { ...s, status: 'running' };
+  if (paused && (s.status === 'running' || s.status === 'countdown')) return { ...s, status: 'paused', countdownT: 0 };
+  // Lanjut dari jeda selalu lewat hitung mundur.
+  if (!paused && s.status === 'paused') return startCountdown(s);
   return s;
 }
 

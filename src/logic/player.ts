@@ -59,5 +59,5 @@ export function playerHeight(p: PlayerState): number {
 }
 
 export const isDucking = (p: PlayerState): boolean => p.duckT !== null;
-export const isAirborne = (p: PlayerState): boolean => playerHeight(p) > 0.5;
+export const isAirborne = (p: PlayerState): boolean => playerHeight(p) > CONFIG.airborneThreshold;
 export const isStumbling = (p: PlayerState): boolean => p.stumbleT !== null;
