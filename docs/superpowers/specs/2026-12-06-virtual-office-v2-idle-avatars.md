@@ -1,0 +1,50 @@
+# Virtual Office v2: Aktivitas Idle + Avatar Chibi Baru
+
+Tanggal: 2026-12-06 · Pemilik: tangbin · Penulis: Rukia (SA) · Status: menunggu persetujuan
+Melanjutkan: `2026-12-06-virtual-office-design.md` (v1 sudah jalan di `/office/`).
+
+## Maksud
+1. Kantor harus selalu terlihat hidup. Agent yang `idle` melakukan aktivitas santai sambil menunggu kerjaan.
+2. Avatar chibi diganti menjadi lebih "anime" dan lebih ekspresif: palet warna yang kaya dan seragam kerja per karakter.
+
+## Batasan IP (penting, repo public)
+tangbin melampirkan gambar chibi karakter Bleach sebagai referensi. Karakter, desain kostum, dan gambar itu milik pemegang IP-nya dan pembuat gambarnya.
+- Gambar referensi **tidak** di-commit, tidak di-trace, dan tidak di-embed.
+- Avatar **tidak** meniru ciri khas karakter Bleach. Yang dilarang: rambut oranye jabrik + pedang besar (Ichigo); topi bucket bergaris + bakiak (Urahara); garis air mata + helm tulang (Ulqiorra); kacamata + sejumput rambut di dahi (Aizen); poni potong dengan rambut di antara mata (Rukia); rambut panjang oranye + jepit biru (Inoue); juga shihakushō, haori kapten, dan zanpakutō.
+- Yang diambil hanyalah *rasa* anime chibi secara umum: kepala besar, mata besar berkilau, outline tebal, dan warna aksen per orang. Semua desain spesifik di bawah ini buatan kita sendiri.
+
+## Avatar (desain original)
+Seragam bersama: jaket kerja hitam dengan lis warna aksen dan logo dino Dinosaur Rush di dada, kaos dalam, celana abu, sneakers. Gaya: toon shading 2 tingkat dan outline hitam (inverted hull), mata besar dengan 2 highlight.
+
+| Role | Rambut | Mata | Aksen / lis | Ciri & properti |
+|---|---|---|---|---|
+| Aizen (SM) | coklat tua `#4a2f23`, pendek rapi disisir ke belakang | amber `#d99a2b` | ungu `#6b4fa3` | dasi ungu, papan klip |
+| Rukia (SA) | biru tinta `#1f2a4d`, kuncir kuda tinggi | biru es `#7cc0e8` | biru es `#7cc0e8` | syal tipis, gulungan blueprint |
+| Ichigo (GD) | merah marun `#7a1f2b`, pendek acak | coklat `#6b4a2b` | merah `#e8453c` | headphone di leher, laptop dengan stiker dino |
+| Urahara (QA) | pirang pasir `#d9c08a`, pendek | abu `#7b8794` | hijau zaitun `#7a8f3a` | kupluk rajut mustard, kaca pembesar |
+| Ulqiorra (DevOps) | hitam `#14161c`, undercut | biru tua `#2c4a7a` | teal `#1f8f86` | earbud, tablet dengan lampu CI |
+| Inoue (TW) | coklat kastanye `#7a4a2a`, kepang panjang satu | coklat madu `#a06a3a` | kuning `#f2c230` | pensil di telinga, buku catatan |
+
+## Aktivitas idle
+Tempat di kantor (posisi dibuat builder): **sofa**, **pojok game** (beanbag + TV), **mesin kopi**, **meja pantry** (teko + mangkok mi), **rak buku**, **jendela**.
+
+| Aktivitas | Tempat | Animasi | Durasi |
+|---|---|---|---|
+| `main_game` | pojok game | pegang konsol genggam, badan goyang, kadang ✨ | 60–150 dtk |
+| `kopi` | mesin kopi → sofa | seduh (uap), jalan, seruput | 45–90 dtk |
+| `mi_instan` | meja pantry | tuang air (uap), tunggu 3 dtk ⏲, makan pakai sumpit | 60–120 dtk |
+| `ngobrol` | tengah ruangan (2 agent) | saling hadap, balon 💬😂👍 bergantian | 30–75 dtk |
+| `baca` | rak buku | pegang buku, balik halaman | 45–120 dtk |
+| `peregangan` | dekat jendela | angkat tangan, putar badan | 15–30 dtk |
+| `tidur` | sofa | Zzz | 60–180 dtk, hanya kalau tema malam atau idle > 60 menit |
+
+### Aturan state machine (per agent)
+- Status dari `status.json` tetap sumber kebenaran: `kerja | review | nunggu | idle`.
+- **idle → aktivitas:** pilih aktivitas berbobot: main_game 3, kopi 3, mi_instan 2, ngobrol 2, baca 2, peregangan 1, tidur 0. Malam: tidur 3, kopi 1. Setelah durasi habis, pilih lagi, dan tidak boleh sama dengan aktivitas sebelumnya.
+- **Kapasitas tempat:** maksimal 2 agent per tempat; `main_game` boleh 2 (main bareng). `ngobrol` butuh ≥ 2 agent idle; pasangannya diambil dari agent idle yang sedang di aktivitas solo dan sudah berjalan ≥ 10 dtk. Kalau tidak ada pasangan, dipilih aktivitas lain.
+- **Jalan:** antar tempat lewat waypoint, kecepatan 1.2 u/dtk. Anti-tabrak sederhana: tunggu kalau waypoint berikutnya dipakai.
+- **Interupsi ke kerja:** status berubah ke `kerja`, `review`, atau `nunggu` → aktivitas dihentikan (barang ditaruh/hilang dengan pop kecil), agent jalan cepat ke mejanya (2.5 u/dtk, maks 3 dtk; kalau lebih jauh, teleport dengan efek poof), lalu ambil pose status. Kalau sedang `ngobrol`, pasangannya lanjut ke aktivitas solo.
+- **Kembali ke idle:** agent berdiri dari meja → peregangan dulu (wajib, 10 dtk) → aktivitas berbobot.
+- **Determinisme:** pilihan acak di-seed dari `role + blok 10 menit (WIB)`, jadi dua orang yang membuka halaman di waktu sama melihat hal yang mirip. Ini tidak perlu sinkron sempurna.
+- **Panel kanan:** status idle ditampilkan sebagai "💤 Idle · ☕ ngopi" (emoji + nama aktivitas).
+- **Performa:** properti aktivitas (cangkir, mangkok, konsol, buku) di-pool; maksimal 6 agent bergerak sekaligus; animasi berbasis transform, tanpa skinning.

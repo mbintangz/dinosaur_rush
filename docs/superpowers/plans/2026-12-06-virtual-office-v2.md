@@ -1,0 +1,50 @@
+# Virtual Office v2 (Idle Activities + New Chibi Avatars) Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Idle agents roam the office doing activities (game, coffee, instant noodles, chatting, reading, stretching, sleeping) and jump back to their desks when work arrives; avatars are redrawn as more expressive original chibi characters.
+
+**Architecture:** A pure, seeded activity scheduler in `office/src/data/idle.ts` decides *what* each idle agent does and *where*; `office/src/scene/` animates it. Avatars stay code-built (`chibi.ts`) with a new look table, toon + outline material.
+
+**Tech Stack:** unchanged (Three.js 0.187, TypeScript, Vitest).
+
+**Spec:** `docs/superpowers/specs/2026-12-06-virtual-office-v2-idle-avatars.md`
+
+## Global Constraints
+- No reference images in the repo; no Bleach signature traits (list in spec "Batasan IP").
+- `office/src/data/**` pure (no DOM/Three).
+- ≤ 6 moving agents, pooled props, 30 fps floor on phone.
+
+## Review Focus
+1. **Only one agent idle** — `ngobrol` never chosen; no stuck partner. Test in Task 1.
+2. **Status flips while walking** — agent re-targets to desk immediately. Test in Task 1.
+3. **All 6 idle at night** — spot capacity respected (sofa ≤ 2 tidur, others choose other spots). Test in Task 1.
+4. **Same 10-min block, two page loads** — same picks. Test in Task 1.
+5. **Agent far from desk on interrupt** — poof-teleport after 3 s, never longer. Check in Task 3.
+
+---
+
+### Task 1: Seeded idle activity scheduler (pure)
+**Files:** Create `office/src/data/idle.ts`; Test `tests/office/idle.test.ts`.
+**Interfaces:** `type Activity = 'main_game'|'kopi'|'mi_instan'|'ngobrol'|'baca'|'peregangan'|'tidur'`; `type Spot = 'sofa'|'game'|'kopi'|'pantry'|'rak'|'jendela'|'tengah'|'desk'`; `interface AgentPlan { activity: Activity | 'desk'; spot: Spot; until: number /*ms epoch*/; partner?: RoleId }`; `planAgents(prev: Record<RoleId, AgentPlan | undefined>, states: Record<RoleId, AgentState>, now: Date, night: boolean): Record<RoleId, AgentPlan>` — implements every rule in the spec (weights, no repeat, capacity, partner rules, mandatory 10 s stretch after leaving desk, seed = hash(role, WIB 10-min block, sequence)).
+- [ ] **Step 1: Failing tests**
+```ts
+test('non-idle → desk immediately', () => { /* ichigo kerja while prev plan kopi → plan.activity 'desk' */ });
+test('leaving desk starts with 10s peregangan', () => { /* prev desk, now idle → peregangan, until = now+10s */ });
+test('ngobrol needs a partner', () => { /* only rukia idle → never ngobrol over 500 replans */ });
+test('capacity ≤ 2 per spot (6 idle at night, 500 replans)', () => {});
+test('no same activity twice in a row', () => {});
+test('deterministic within a 10-min block', () => { /* two calls with same inputs → deep equal */ });
+test('tidur only at night or after 60 min idle', () => {});
+```
+(Each comment is the scenario + assertion.)
+- [ ] **Step 2:** FAIL → **Step 3:** implement → **Step 4:** PASS → **Step 5:** Commit `feat(office): seeded idle activity scheduler`.
+
+### Task 2: New chibi avatars (original)
+**Files:** Modify `office/src/scene/chibi.ts`, `office/src/scene/textures.ts`.
+**Interfaces:** `LOOKS` replaced by the spec table (hair colour/style, eye colour, accent, accessory); add `outline` (inverted-hull, black, 0.03) and 2-step toon gradient; bigger eyes with 2 highlights; jacket with accent trim + dino logo. Keep `createChibi(role)` / `setState` signatures.
+- [ ] Implement → Playwright screenshot all 6 front + 3/4 view at 1280×800 → reviewer checks the "Batasan IP" list item by item → commit `feat(office): new original chibi avatars`.
+
+### Task 3: Activity spots, props, animations, wiring
+**Files:** Modify `office/src/scene/office.ts` (spots: game corner with beanbag + TV, coffee machine, pantry table, bookshelf, window; waypoint graph), create `office/src/scene/activities.ts` (pooled props: cup, noodle bowl + steam, handheld console, book; per-activity transform animations; speech bubbles; poof FX), modify `office/src/main.ts` (replan every 1 s with `planAgents`), `office/src/ui/panels.ts` (idle label "💤 Idle · ☕ ngopi").
+- [ ] Implement → `npm run lint && npm test && npm run build` PASS → Playwright with mocked `status.json` (all idle, then flip 2 to kerja, night toggle) → screenshots of each activity and the return-to-desk → commit `feat(office): idle activities and props` → push, PR to `development`.
