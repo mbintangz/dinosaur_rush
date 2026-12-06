@@ -46,8 +46,8 @@ Jangan push langsung ke `development` atau `production`.
 | Workflow | Kapan jalan | Ngapain |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Tiap PR ke `development` / `production`, tiap push ke `development` (bisa juga manual) | Job `quality`: lint, typecheck, unit test + coverage (ringkasan di tab Summary), build. Job `e2e`: Playwright buka build di emulasi Pixel 7, pencet "Gas!", gagal kalau ada error JS atau file 404. Job `ci-ok`: ijo cuma kalau dua job itu ijo |
-| [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) | Tiap push ke `development` (termasuk merge PR) | Lint + test + build, lalu publish `dist/` ke GitHub Pages. Test gagal = nggak deploy |
-| [`dependabot.yml`](.github/dependabot.yml) | Mingguan (npm), bulanan (actions) | Buka PR update dependency ke `development` |
+| [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) | Tiap push ke `development` (termasuk merge PR). Juga dry run di PR yang ngubah workflow ini / `package*.json` / `vite.config.ts` | Lint + test + build, lalu publish `dist/` ke GitHub Pages. Test gagal = nggak deploy. Dry run PR cuma build + upload, nggak deploy |
+| [`dependabot.yml`](.github/dependabot.yml) | Mingguan (npm), bulanan (actions, digabung 1 PR) | Buka PR update dependency ke `development`. `@types/node` major dan TypeScript 7 di-skip dulu |
 
 Catatan penting:
 - Cek yang dipasang wajib di ruleset cukup **`ci-ok`**. Kalau nambah job baru di CI, masukin ke `needs` job `ci-ok`, jangan ubah ruleset.

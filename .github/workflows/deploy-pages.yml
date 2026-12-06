@@ -3,6 +3,15 @@ name: Deploy development ke GitHub Pages
 on:
   push:
     branches: [development]
+  # Dry run di PR: kalau workflow/build berubah, job build (configure + upload Pages) ikut dites.
+  # Job deploy di-skip, jadi situs live nggak kesentuh.
+  pull_request:
+    branches: [development]
+    paths:
+      - .github/workflows/deploy-pages.yml
+      - package.json
+      - package-lock.json
+      - vite.config.ts
   workflow_dispatch:
 
 permissions:
@@ -11,7 +20,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  # Dry run PR punya grup sendiri, biar nggak membatalkan deploy beneran.
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: true
 
 jobs:
@@ -19,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Tentukan folder publish
         id: out
@@ -30,7 +40,7 @@ jobs:
             echo "build=false" >> "$GITHUB_OUTPUT"; echo "dir=." >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.out.outputs.build == 'true'
         with:
           node-version: 22
@@ -44,18 +54,19 @@ jobs:
           npm test
           npm run build
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ steps.out.outputs.dir }}
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
