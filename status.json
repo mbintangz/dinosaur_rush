@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06T14:25:57Z",
+  "updatedAt": "2026-12-06T14:26:32Z",
   "activePlan": "docs/superpowers/plans/2026-12-06-sprint1-core-runner.md",
   "agents": {
     "aizen": {
@@ -10,7 +10,7 @@
     "rukia": {
       "state": "idle",
       "task": "",
-      "since": "2026-12-06T14:25:57Z"
+      "since": "2026-12-06T14:26:32Z"
     },
     "ichigo": {
       "state": "idle",
