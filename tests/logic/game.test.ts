@@ -6,7 +6,7 @@ import type { ObstacleKind } from '../../src/logic/track';
 
 const withObs = (kind: ObstacleKind, lane: Lane = 1, z = 5): GameState => ({
   ...createGame(1),
-  obstacles: [{ id: 1, lane, z, kind }],
+  obstacles: [{ id: 1, lane, z, kind, wave: 0 }],
 });
 
 const run = (s: GameState, secs: number, cmds: Command[] = []) => {
@@ -65,8 +65,8 @@ test('stumble slows the dino and grants invulnerability', () => {
   const s: GameState = {
     ...createGame(1),
     obstacles: [
-      { id: 1, lane: 1, z: 2, kind: 'block' },
-      { id: 2, lane: 1, z: 4, kind: 'block' },
+      { id: 1, lane: 1, z: 2, kind: 'block', wave: 0 },
+      { id: 2, lane: 1, z: 4, kind: 'block', wave: 0 },
     ],
   };
   const r = run(s, 0.8);
@@ -83,7 +83,7 @@ test('third hit -> gameover, further steps do nothing', () => {
   const s: GameState = {
     ...createGame(1),
     player: { ...createPlayer(), hearts: 1 },
-    obstacles: [{ id: 1, lane: 1, z: 2, kind: 'block' }],
+    obstacles: [{ id: 1, lane: 1, z: 2, kind: 'block', wave: 0 }],
   };
   const r = run(s, 1);
   expect(r.state.status).toBe('gameover');
@@ -148,7 +148,7 @@ function safeWindowSecs(kind: ObstacleKind, cmd: Command): number {
   const leadStep = 0.05; // unit
   let safe = 0;
   for (let lead = 0; lead <= 12; lead += leadStep) {
-    let s: GameState = { ...createGame(1), obstacles: [{ id: 1, lane: 1, z, kind }], distance: z - lead };
+    let s: GameState = { ...createGame(1), obstacles: [{ id: 1, lane: 1, z, kind, wave: 0 }], distance: z - lead };
     s = stepGame(s, 0.005, [cmd]).state;
     for (let t = 0; t < 1.5; t += 0.005) s = stepGame(s, 0.005, []).state;
     if (s.player.hearts === 3) safe++;
