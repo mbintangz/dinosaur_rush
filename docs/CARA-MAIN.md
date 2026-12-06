@@ -3,7 +3,7 @@
 Halo! Di game ini kamu jadi dinosaurus yang lagi **lari kabur dari kepunahan**.
 Tugasmu: **jangan nabrak, kumpulin telur emas, dan lari terus sampai garis finish!**
 
-> Panduan ini buat versi yang sekarang bisa dimainkan (sampai Sprint 5). Yang masih rencana ditandai 🚧.
+> Panduan ini buat versi v1 yang sekarang bisa dimainkan (Sprint 1–6).
 
 **Buka game:** https://mbintangz.github.io/dinosaur_rush/
 Pegang HP tegak (portrait). Satu jempol udah cukup.
@@ -26,6 +26,7 @@ Layar pertama adalah **peta stage**. Dari atas ke bawah:
 - Baru pertama main? Pilih **Tutorial** dulu (ada tulisan **Mulai di sini!**).
 - Stage yang ada 🔒 masih terkunci. Bukanya pakai **bintang ⭐** (lihat bagian 8).
 - Angka **⭐ 0 / 15** di atas itu jumlah bintangmu dari semua stage.
+- Tombol **🎵 Musik** dan **🔊 Suara** di bawah buat nyalain/matiin musik dan efek suara (lihat bagian 10).
 
 ## 2. Tutorial: belajar tanpa takut kalah 🎓
 
@@ -171,17 +172,43 @@ Habis tamat, muncul layar **Tamat!**: jumlah telur & batu, misi yang berhasil �
 
 ## 9. Progres disimpan otomatis 💾
 
-- Bintang, tutorial yang udah selesai, dan dino terakhir **disimpan otomatis di HP-mu** (di browser). Nggak perlu akun.
+- Bintang, tutorial yang udah selesai, dino terakhir, dan pengaturan Musik/Suara **disimpan otomatis di HP-mu** (di browser). Nggak perlu akun.
 - Progres **hilang** kalau data browser/situs dihapus, kalau main di **mode Samaran (Incognito)**, atau kalau pindah ke HP/browser lain.
-- 🚧 Pindahin progres ke HP lain belum bisa.
+- Progres belum bisa dipindah ke HP lain.
 
-## 10. Istirahat dulu (jeda) ⏸
+## 10. Musik & suara 🎵
 
-- Tekan tombol bulat **⏸** di pojok kanan atas. Layar jeda juga nunjukin progres misimu.
+- Tiap stage punya **lagu sendiri**, dan layar menu juga punya lagu. Semuanya original buatan tim.
+- Di **wave 3** musiknya makin tegang (ada dentuman bass tambahan), biar kerasa bahayanya.
+- Ada **efek suara** buat geser, lompat, nunduk, serangan tiap dino, batu pecah, ambil telur, nabrak, wave baru, bintang, hitung mundur, dan tombol.
+- Suara baru bunyi setelah kamu **nyentuh layar pertama kali** (aturan browser, bukan rusak).
+- Matiin/nyalain lewat tombol **🎵 Musik** dan **🔊 Suara** di peta stage atau di layar jeda. Kalau mati, tombolnya jadi 🔇 dan pudar. Pilihanmu diingat.
+- Main di kendaraan umum tanpa headset? Matiin aja, game tetap bisa dimainkan penuh tanpa suara.
+
+## 11. Istirahat dulu (jeda) ⏸
+
+<img src="img/cara-main-09-jeda.jpg" alt="Layar Jeda: daftar misi dengan progres, tombol Musik dan Suara, tombol Lanjut" width="240">
+
+- Tekan tombol bulat **⏸** di pojok kanan atas. Layar jeda nunjukin progres misimu dan tombol Musik/Suara. Musiknya juga ikut diam selama jeda.
 - Game **otomatis jeda** kalau pindah app, narik notifikasi, atau layar mati.
-- Tekan **Lanjut**, terus ada hitung mundur **3, 2, 1** biar kamu siap dulu.
+- Tekan **Lanjut**, terus ada hitung mundur **3, 2, 1** (pakai bunyi tik) biar kamu siap dulu.
 
-## 11. Main di PC / laptop ⌨️
+## 12. Pasang di layar utama HP 📲
+
+Biar kayak app beneran (ikon sendiri, layar penuh tanpa address bar):
+- **Chrome Android:** buka link game → menu **⋮** → **Tambahkan ke layar utama** atau **Instal aplikasi**.
+- **Safari iPhone/iPad:** tombol **Bagikan** → **Tambah ke Layar Utama**.
+
+Habis itu buka dari ikon **Dino Rush** di layar utama. Catatan: tetap butuh **internet**, belum bisa dimainkan offline. Progresnya sama dengan yang di browser.
+
+## 13. Grafis menyesuaikan HP-mu ⚙️
+
+Dino dan rintangan sekarang pakai **model 3D** original. Biar tetap lancar di HP yang lebih lemah:
+- Di awal tiap lari, game ngukur kelancarannya selama ±3 detik.
+- Kalau kerasa berat, detailnya **diturunin otomatis** (resolusi sedikit lebih rendah, pohon & meteor lebih sedikit). Cara mainnya nggak berubah sama sekali.
+- Kualitas cuma bisa turun sendiri, nggak naik lagi, dan diingat buat main berikutnya.
+
+## 14. Main di PC / laptop ⌨️
 
 | Tombol | Fungsi |
 |---|---|
@@ -199,7 +226,7 @@ Di tutorial, tombol PC-nya juga ditulis di bawah petunjuk.
 ## Buat orang tua & pendamping 👨‍👩‍👧
 
 - **Aman buat anak:** nggak ada darah. Yang diserang cuma benda (batu, kayu), bukan makhluk hidup. Nggak ada iklan, pembelian, atau akun, dan game-nya nggak ngumpulin data apa pun. Progres cuma disimpan di HP itu sendiri.
-- **Bisa tanpa suara:** saat ini game memang belum ada suaranya. Semua tanda (kena, wave baru, bahaya, bintang) kelihatan di layar dan terasa lewat getaran.
+- **Bisa tanpa suara:** musik dan efek suara bisa dimatikan terpisah, dan semua tanda (kena, wave baru, bahaya, bintang) tetap kelihatan di layar dan terasa lewat getaran.
 - **Sesi pendek:** satu stage 1,5 sampai 3 menit. Enak buat batasin waktu ("dua kali lari ya, terus udahan").
 - **Mulai dari tutorial.** Anak nggak bisa kalah di sana, dan dino nunggu sampai gerakannya benar.
 - **Kalau anak frustrasi di Stage 1:** suruh fokus pindah jalur dulu, abaikan tap/tahan. Kalah juga cuma ngulang satu wave, bukan seluruh stage.
@@ -210,16 +237,11 @@ Di tutorial, tombol PC-nya juga ditulis di bawah petunjuk.
 | Masalah | Coba ini |
 |---|---|
 | Tampilan aneh atau kepotong | Pegang HP tegak lalu muat ulang halaman |
-| Kerasa patah-patah | Tutup app lain. Tambahin `?fps=1` di belakang link buat lihat FPS, terus kabarin angkanya ke tim |
+| Kerasa patah-patah | Tutup app lain, lalu main 1–2 kali lagi: grafisnya otomatis diturunin kalau HP-nya berat. Masih patah? Tambahin `?fps=1` di belakang link buat lihat FPS, terus kabarin angkanya ke tim |
+| Nggak ada suara | Sentuh layar sekali dulu, cek tombol 🎵 Musik / 🔊 Suara di peta atau layar jeda, cek volume media dan mode senyap HP |
+| Grafis jadi jelek terus | Game nurunin kualitas karena sempat berat. Buat ngulang dari kualitas tinggi, hapus data situs (ini juga ngehapus bintang) |
 | Geser nggak kebaca | Geser sedikit lebih tegas ke satu arah. Geseran miring dibaca sesuai arah yang paling dominan |
 | Tahan layar nggak keluar jurus | Bar jurus belum penuh. Pecahin tumpukan batu pakai tap biar cepat penuh |
 | Tap nggak mecahin rintangan | Serangan biasa cuma bisa mecahin **tumpukan batu**. Rintangan lain dihindari, atau pakai jurus spesial |
 | Bintang / stage yang kebuka hilang | Data browser kehapus atau main di mode Samaran. Sayangnya progres nggak bisa dikembaliin |
 | Nemu bug lain | Ceritain ke tim: HP apa, stage & dino apa, ngapain aja sebelum bug muncul, dan screenshot kalau bisa |
-
-## Lagi disiapin 🚧
-
-Yang lagi dikerjain tim (Sprint 6) dan **belum ada** di game sekarang:
-- Model 3D dino dan rintangan yang lebih bagus.
-- Musik dan efek suara original, plus tombol nyalain/matiin Musik dan Suara.
-- Kualitas grafis yang menyesuaikan otomatis biar lancar di HP yang lebih lemah.

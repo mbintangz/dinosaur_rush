@@ -17,7 +17,7 @@ Main satu tangan di HP, satu stage 1,5 sampai 3 menit, cocok buat anak 5 tahun s
 | Yang mau tau arah game-nya | [Dokumen desain v1](docs/superpowers/specs/2026-12-06-dinosaur-rush-design.md) |
 | Yang mau tau detail sprint | Rencana [S1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [S2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) · [S3](docs/superpowers/plans/2026-12-06-sprint3-waves-danger.md) · [S4](docs/superpowers/plans/2026-12-06-sprint4-stages-tutorial.md) · [S5](docs/superpowers/plans/2026-12-06-sprint5-missions-progress.md) · [S6](docs/superpowers/plans/2026-12-06-sprint6-assets-audio-perf.md) |
 
-## Status sekarang: Sprint 1–5 ✅, Sprint 6 🚧
+## Status sekarang: v1 Phase 1 lengkap (Sprint 1–6 ✅)
 
 Yang **sudah bisa dimainkan** di link di atas (detail lengkapnya di [panduan cara main](docs/CARA-MAIN.md)):
 
@@ -28,13 +28,13 @@ Yang **sudah bisa dimainkan** di link di atas (detail lengkapnya di [panduan car
 | S3 | 3 wave per stage (makin rapat), efek bahaya di wave 3 (langit merah, meteor, getar), awan debu meteor yang ngejar, nyawa habis = ulang dari awal wave | ✅ |
 | S4 | Peta stage, **tutorial 6 langkah** (nggak bisa kalah, dino nunggu sampai input benar), 3 stage bertema: Sungai & Padang Hijau (90 dtk), Danau Lumpur & Gurun (135 dtk), Rawa & Hutan (180 dtk), dino rekomendasi per stage | ✅ |
 | S5 | Telur emas, 5 misi per stage (15 bintang), buka dino & stage pakai bintang, layar hasil, progres disimpan otomatis di HP (localStorage) | ✅ |
-| S6 | Model 3D original (glTF), musik & efek suara (Web Audio), kualitas grafis otomatis | 🚧 rencana |
+| S6 | Model 3D original (glTF di `public/assets/`), musik & efek suara original (disintesis Web Audio), tombol Musik/Suara, bisa dipasang ke layar utama (web manifest), kualitas grafis otomatis, budget ukuran JS | ✅ |
 
 Nanti dibungkus jadi app Android, iOS, dan PC (Phase 2).
 
 ## Jalanin di komputer sendiri (developer)
 
-Butuh **Node.js 22+** (samain sama CI).
+Butuh **Node.js 22+** (samain sama CI). `npm run assets:check` butuh Node 22.18+ (jalanin file `.ts` langsung), `npm run assets:build` butuh Chromium Playwright.
 
 ```bash
 git clone https://github.com/mbintangz/dinosaur_rush.git
@@ -55,6 +55,9 @@ Mau dites di HP lewat Wi-Fi yang sama: `npm run dev -- --host`, lalu buka alamat
 | `npm run build` | Type-check (`tsc`) + build ke `dist/` |
 | `npm run preview` | Sajikan hasil `dist/` buat ngecek versi build |
 | `npm run ci` | Lint + typecheck + test + build sekaligus, sama kayak CI |
+| `npm run assets:build` | Generate ulang model `.glb` di `public/assets/` dari builder di kode |
+| `npm run assets:check` | Cek model `.glb` sesuai kontrak aset dan budget ukuran |
+| `npm run size` | Cek ukuran JS hasil build, gagal kalau gzip > 400 KB (jalan juga di CI) |
 | `npm run test:e2e` | Smoke test Playwright di emulasi HP Android (butuh `npm run build` dulu; sekali di awal `npx playwright install chromium`) |
 
 ### Parameter debug di URL
@@ -87,10 +90,12 @@ src/
   input/    sentuhan & keyboard -> Command ('left' | 'right' | 'jump' | 'duck' | 'ba' | 'sa')
   render/   Three.js: scene, dino, rintangan, tema per stage, telur, efek & bahaya
   ui/       HUD, peta stage, pilih dino, prompt tutorial, daftar misi, layar hasil
+  audio/    musik & efek suara original, disintesis Web Audio dari data not (nggak ada file audio)
   main.ts   game loop (substep, auto-pause, event -> getar/overlay)
 office/     halaman virtual office (/office/), terpisah dari kode game
 scripts/    office-status.sh buat agent update status
-tests/      unit test (logic, gesture, office)
+public/     assets/*.glb (model 3D), icons/, manifest.webmanifest (pasang ke layar utama)
+tests/      unit test (logic, gesture, audio, render, office)
 e2e/        smoke test Playwright di emulasi Pixel 7
 docs/       desain, rencana sprint, panduan
 ```
