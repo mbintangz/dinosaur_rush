@@ -82,6 +82,8 @@ function placeTarget(role: RoleId, place: Place, slot: number, standAtDesk: bool
   return { place, slot, x: sl.x, z: sl.z, y: sl.seated ? (SEAT_Y[place] ?? 0) : 0, ry: sl.ry, seated: sl.seated };
 }
 
+const MAX_SAYS = 2;
+
 export function createAgents(scene: THREE.Scene): Agents {
   const list = {} as Record<RoleId, Agent>;
   const hits: THREE.Mesh[] = [];
@@ -218,6 +220,13 @@ export function createAgents(scene: THREE.Scene): Agents {
     wave(role, text, now) {
       const a = list[role];
       if (a.waveT !== null || now < a.cooldownUntil) return false;
+      // QA office v3 O1: maksimal 2 bubble sapaan sekaligus, yang paling lama ditutup
+      const active = ROLES.map((r) => list[r]).filter((o) => o.waveT !== null);
+      if (active.length >= MAX_SAYS) {
+        const oldest = active.reduce((x, y) => (x.waveT! >= y.waveT! ? x : y));
+        oldest.waveT = null;
+        oldest.say.classList.remove('on');
+      }
       a.waveT = 0;
       a.cooldownUntil = now + 3000;
       a.lastGreeting = text;
@@ -273,7 +282,7 @@ export function createAgents(scene: THREE.Scene): Agents {
         if (a.skin) {
           const pose: SkinPose =
             a.waveT !== null ? 'wave' : walking ? 'walk' : a.state === 'idle' ? (arrived && a.target?.seated ? 'sit' : 'idle') : a.state;
-          a.skin.setPose(pose, a.waveT ?? t);
+          a.skin.setPose(pose, a.waveT ?? t, act);
           // sprite nggak ikut rotasi grup
           a.skin.group.rotation.y = -g.rotation.y;
         }

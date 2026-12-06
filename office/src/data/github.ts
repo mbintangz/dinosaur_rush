@@ -10,11 +10,12 @@ import type { CiState, OfficeView } from './types';
  *   dan respons 304 TETAP dihitung kalau tanpa token, jadi API cuma dipanggil tiap 5 menit
  *   (3 request = 36/jam) dan berhenti dulu kalau sisa kuota menipis.
  */
-export const RAW_INTERVAL_MS = 5_000;
+/** QA office v3 O6: CDN raw nge-cache ±5 mnt, jadi poll lebih sering cuma buang request. Realtime tetap lewat Firebase. */
+export const RAW_INTERVAL_MS = 30_000;
 export const PLAN_INTERVAL_MS = 60_000;
 export const API_INTERVAL_MS = 300_000;
 /** raw gagal (jaringan / 429): coba lagi lebih jarang */
-export const DELAYED_INTERVAL_MS = 30_000;
+export const DELAYED_INTERVAL_MS = 60_000;
 const LOW_QUOTA = 6;
 export const DEFAULT_PLAN = 'docs/superpowers/plans/2026-12-06-sprint1-core-runner.md';
 export const STATUS_BRANCH = 'office-status';
