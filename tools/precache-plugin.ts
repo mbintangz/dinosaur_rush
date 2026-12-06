@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
@@ -26,7 +27,7 @@ export function precachePlugin(template = 'src/sw/sw.template.js'): Plugin {
     },
     closeBundle() {
       const files = walk(outDir).map((p) => relative(outDir, p).split(sep).join('/'));
-      const list = precacheList(files);
+      const list = precacheList(files, (f) => createHash('sha1').update(readFileSync(join(outDir, f))).digest('hex'));
       writeFileSync(join(outDir, 'precache.json'), JSON.stringify(list));
       const sw = readFileSync(resolve(root, template), 'utf8').replace('__PRECACHE__', JSON.stringify(list));
       writeFileSync(join(outDir, 'sw.js'), sw);

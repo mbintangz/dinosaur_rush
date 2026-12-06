@@ -19,9 +19,10 @@ function hash(s: string): string {
 
 /**
  * files = path relatif ke folder build (pakai '/'). Halaman /office/ (realtime) & source map nggak ikut.
- * `./` (halaman utama) selalu ada biar navigasi offline jalan.
+ * `./` (halaman utama) selalu ada biar navigasi offline jalan. `digest(file)` = hash isi file (dari plugin).
  */
-export function precacheList(files: readonly string[]): Precache {
+export function precacheList(files: readonly string[], digest: (file: string) => string = () => ''): Precache {
   const kept = [...new Set(files.map((f) => f.replace(/^\.?\//, '')))].filter((f) => !EXCLUDE.some((re) => re.test(f))).sort();
-  return { id: hash(kept.join('\n')), urls: ['./', ...kept.map((f) => `./${f}`)] };
+  // id dari nama + ISI tiap file: GLB/ikon/index.html bisa berubah isi tanpa ganti nama (review Rukia PR 42)
+  return { id: hash(kept.map((f) => `${f}:${digest(f)}`).join('\n')), urls: ['./', ...kept.map((f) => `./${f}`)] };
 }

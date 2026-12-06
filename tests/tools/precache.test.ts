@@ -21,3 +21,11 @@ test('id is stable for the same list (any order) and changes when the list chang
   expect(precacheList([...files, 'assets/game-new.js']).id).not.toBe(a);
   expect(a).toMatch(/^[0-9a-f]{8}$/);
 });
+
+test('same names but different content → different id (GLB updated in place)', () => {
+  const v1 = precacheList(files, (f) => (f.endsWith('.glb') ? 'aaa' : 'x'));
+  const v2 = precacheList(files, (f) => (f.endsWith('.glb') ? 'bbb' : 'x'));
+  expect(v2.id).not.toBe(v1.id);
+  expect(v2.urls).toEqual(v1.urls);
+  expect(precacheList(files, () => 'x').id).toBe(precacheList([...files].reverse(), () => 'x').id);
+});
