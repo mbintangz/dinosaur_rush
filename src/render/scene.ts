@@ -5,6 +5,8 @@ import type { DinoId } from '../logic/dinos';
 import { activeAttack, isAirborne, isDucking, isStumbling, playerHeight, type Lane } from '../logic/player';
 import { createDino, type DinoView } from './dino';
 import { createFx } from './fx';
+import { createDanger } from './danger';
+import { createDust } from './dust';
 import { toon } from './materials';
 import { createObstacleView } from './obstacles';
 
@@ -93,7 +95,12 @@ export interface SceneView {
   /** Rintangan pecah: ledakan bintang di posisinya. */
   breakAt(lane: Lane, z: number, distance: number): void;
   setDino(id: DinoId): void;
+  /** Goyang kamera (detik). */
+  shake(secs: number): void;
+  /** Mulai lari baru dari awal stage. */
   reset(): void;
+  /** Lanjut dari state hasil retry wave (posisi dino, efek bahaya langsung pas). */
+  resetTo(s: GameState): void;
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneView {
@@ -147,10 +154,12 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
   const obstacles = createObstacleView(scene);
   const fx = createFx(scene);
+  const danger = createDanger(scene, renderer, scene.fog as THREE.Fog);
+  const dust = createDust(scene);
   let lastDistance = 0;
   let dustT = 0;
 
-  let dinoX = CONFIG.laneX[1];
+  let dinoX: number = CONFIG.laneX[1];
   let dinoY = 0;
   let flashT = 0;
   let shakeT = 0;
@@ -185,12 +194,24 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       dino = createDino(id);
       scene.add(dino.group);
     },
+    shake(secs) {
+      shakeT = Math.max(shakeT, secs);
+    },
     reset() {
       dinoX = CONFIG.laneX[1];
       dinoY = 0;
       flashT = shakeT = 0;
       lastDistance = 0;
       fx.clear();
+      danger.snap(0);
+    },
+    resetTo(st) {
+      dinoX = CONFIG.laneX[st.player.lane];
+      dinoY = 0;
+      flashT = shakeT = 0;
+      lastDistance = st.distance;
+      fx.clear();
+      danger.snap(st.wave === 2 ? 1 : 0);
     },
     render(s, dt) {
       clock += dt;
@@ -228,6 +249,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       const worldSpeed = dt > 0 ? Math.max(0, s.distance - lastDistance) / dt : 0;
       lastDistance = s.distance;
       fx.update(dt, worldSpeed);
+      danger.setLevel(s.wave === 2 ? 1 : 0);
+      danger.update(dt);
+      dust.update(s.chaserGap, dt);
 
       stripes.offset.y = s.distance / STRIPE_PERIOD;
 
