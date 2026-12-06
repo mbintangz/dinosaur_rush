@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06T14:34:36Z",
+  "updatedAt": "2026-12-06T14:52:19Z",
   "activePlan": "docs/superpowers/plans/2026-12-06-sprint1-core-runner.md",
   "agents": {
     "aizen": {
@@ -13,9 +13,9 @@
       "since": "2026-12-06T14:26:32Z"
     },
     "ichigo": {
-      "state": "review",
-      "task": "Sprint 2 dino + serangan, PR nunggu merge",
-      "since": "2026-12-06T14:34:36Z"
+      "state": "kerja",
+      "task": "Sprint 4 beres lokal, lanjut Sprint 5",
+      "since": "2026-12-06T14:52:19Z"
     },
     "urahara": {
       "state": "idle",
