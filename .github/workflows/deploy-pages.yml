@@ -36,10 +36,12 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Build
+      - name: Lint, test, build (gagal = tidak deploy)
         if: steps.out.outputs.build == 'true'
         run: |
           npm ci
+          npm run lint
+          npm test
           npm run build
 
       - uses: actions/configure-pages@v5

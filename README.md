@@ -56,9 +56,13 @@ Mau dites di HP lewat Wi-Fi yang sama: `npm run dev -- --host`, lalu buka alamat
 |---|---|
 | `npm run dev` | Server dev dengan hot reload |
 | `npm test` | Unit test logic (Vitest) |
+| `npm run test:coverage` | Unit test + laporan coverage |
 | `npm run lint` | ESLint |
+| `npm run typecheck` | Cek tipe TypeScript (`tsc --noEmit`) |
 | `npm run build` | Type-check (`tsc`) + build ke `dist/` |
 | `npm run preview` | Sajikan hasil `dist/` buat ngecek versi build |
+| `npm run ci` | Lint + typecheck + test + build sekaligus, sama kayak CI |
+| `npm run test:e2e` | Smoke test Playwright di emulasi HP Android (butuh `npm run build` dulu; sekali di awal `npx playwright install chromium`) |
 
 ### Parameter debug di URL
 
@@ -95,9 +99,9 @@ Pantau tim di https://mbintangz.github.io/dinosaur_rush/office/ (kode di `office
 
 ## Branch & deploy (singkat)
 
-- `development`: branch kerja, default. Semua perubahan masuk lewat Pull Request, CI harus ijo.
+- `development`: branch kerja, default. Semua perubahan masuk lewat Pull Request, CI (cek `ci-ok`) harus ijo.
 - `production`: cuma buat rilis, masuk lewat PR dari `development`.
-- Tiap push ke `development` otomatis di-deploy ke GitHub Pages (link di atas).
+- Tiap push ke `development` otomatis dites lalu di-deploy ke GitHub Pages (link di atas). Kalau test gagal, nggak deploy.
 
 Detailnya di [CONTRIBUTING.md](CONTRIBUTING.md).
 
