@@ -10,8 +10,19 @@ updates:
       dev-tools:
         dependency-type: development
         update-types: [minor, patch]
+    ignore:
+      # Runtime kita Node 22 (CI + engines), type-nya harus ikut Node 22.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # typescript-eslint belum dukung TypeScript 7. Buka lagi kalau sudah.
+      - dependency-name: typescript
+        versions: [">=7"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: development
     schedule:
       interval: monthly
+    groups:
+      # Semua bump Actions jadi satu PR, biar nggak saling konflik di file workflow yang sama.
+      github-actions:
+        patterns: ["*"]
