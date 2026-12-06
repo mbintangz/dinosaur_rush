@@ -1,0 +1,57 @@
+# Monitoring sederhana: cek link tes, virtual office, dan aturan keamanan Firebase RTDB.
+# Kalau run terjadwal gagal, GitHub kirim email ke owner repo (default notifikasi Actions).
+# Catatan: di repo publik, jadwal otomatis dimatikan GitHub kalau repo 60 hari nggak ada aktivitas.
+name: healthcheck
+
+on:
+  schedule:
+    - cron: '17 1 * * *' # tiap hari 08:17 WIB
+  workflow_dispatch:
+  pull_request:
+    branches: [development]
+    paths: [.github/workflows/healthcheck.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: healthcheck
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      SITE: https://mbintangz.github.io/dinosaur_rush
+      RTDB: ${{ vars.FIREBASE_DB_URL || 'https://virtual-office-af0ea-default-rtdb.asia-southeast1.firebasedatabase.app' }}
+    steps:
+      - name: Cek link tes & virtual office
+        run: |
+          fail=0
+          for path in / /office/; do
+            body=$(curl -sS -m 20 --retry 2 --retry-all-errors -w '\n%{http_code}' "$SITE$path") || true
+            code=$(printf '%s' "$body" | tail -n1)
+            if [ "$code" = "200" ] && printf '%s' "$body" | grep -qi '<html'; then
+              echo "OK  $SITE$path ($code)"
+            else
+              echo "::error::$SITE$path HTTP $code"; fail=1
+            fi
+          done
+          exit $fail
+
+      - name: Cek aturan Firebase RTDB (tanpa login)
+        # Diharapkan: /office/status boleh dibaca publik; root nggak boleh dibaca; tulis tanpa login ditolak.
+        # Probe tulis = PUT null ke path yang nggak ada, jadi kalaupun aturannya bocor, datanya nggak berubah.
+        run: |
+          fail=0
+          req() { curl -sS -o /dev/null -m 20 --retry 2 --retry-all-errors -w '%{http_code}' "$@" || echo 000; }
+          c=$(req "$RTDB/office/status.json?shallow=true")
+          [ "$c" = "200" ] && echo "OK  baca /office/status publik ($c)" || { echo "::error::baca /office/status HTTP $c (office realtime bakal fallback ke GitHub)"; fail=1; }
+          c=$(req "$RTDB/.json?shallow=true")
+          [ "$c" = "401" ] && echo "OK  baca root ditolak ($c)" || { echo "::error::root database bisa dibaca publik (HTTP $c), perketat rules"; fail=1; }
+          c=$(req -X PUT -d 'null' "$RTDB/__healthcheck_probe.json")
+          [ "$c" = "401" ] && echo "OK  tulis tanpa login ditolak di root ($c)" || { echo "::error::tulis tanpa login DIIZINKAN di root (HTTP $c)"; fail=1; }
+          c=$(req -X PUT -d 'null' "$RTDB/office/__healthcheck_probe.json")
+          [ "$c" = "401" ] && echo "OK  tulis tanpa login ditolak di /office ($c)" || { echo "::error::tulis tanpa login DIIZINKAN di /office (HTTP $c)"; fail=1; }
+          exit $fail
