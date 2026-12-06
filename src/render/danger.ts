@@ -1,0 +1,86 @@
+import * as THREE from 'three';
+import { toon } from './materials';
+
+const SKY = new THREE.Color(0x8fd3ff);
+const SKY_DANGER = new THREE.Color(0xff6a3d);
+const FOG_DANGER = new THREE.Color(0xc2452d);
+const METEORS = 8;
+const FADE_SECS = 1.5;
+
+export interface Danger {
+  /** Target bahaya 0..1 (dicapai pelan-pelan dalam 1.5 dtk). */
+  setLevel(t: number): void;
+  /** Langsung set tanpa transisi (restart). */
+  snap(t: number): void;
+  update(dt: number): void;
+}
+
+/** Langit & kabut jadi oranye-merah + meteor lewat di langit (dekor, di-pool). */
+export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog: THREE.Fog): Danger {
+  let level = 0;
+  let target = 0;
+  const sky = new THREE.Color();
+  const fogCol = new THREE.Color();
+
+  const rockMat = toon(0x5a4036);
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xffb03a, transparent: true, opacity: 0.85 });
+  const meteors = Array.from({ length: METEORS }, () => {
+    const g = new THREE.Group();
+    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), rockMat);
+    g.add(rock);
+    const trail = new THREE.Mesh(new THREE.ConeGeometry(0.8, 6, 8, 1, true), fireMat);
+    trail.rotation.z = Math.PI / 2;
+    trail.position.x = 3.4;
+    g.add(trail);
+    g.visible = false;
+    scene.add(g);
+    return { g, vx: 0, vy: 0, life: 0 };
+  });
+  let spawnT = 0;
+
+  const apply = () => {
+    sky.copy(SKY).lerp(SKY_DANGER, level);
+    fogCol.copy(SKY).lerp(FOG_DANGER, level);
+    renderer.setClearColor(sky);
+    fog.color.copy(fogCol);
+  };
+
+  return {
+    setLevel(t) {
+      target = t;
+    },
+    snap(t) {
+      level = target = t;
+      for (const m of meteors) m.g.visible = false;
+      apply();
+    },
+    update(dt) {
+      if (level !== target) {
+        const step = dt / FADE_SECS;
+        level = level < target ? Math.min(target, level + step) : Math.max(target, level - step);
+        apply();
+      }
+      spawnT -= dt;
+      if (level > 0.5 && spawnT <= 0) {
+        const m = meteors.find((x) => !x.g.visible);
+        if (m) {
+          const fromLeft = Math.random() < 0.5;
+          m.g.position.set(fromLeft ? -40 : 40, 22 + Math.random() * 10, -55 - Math.random() * 15);
+          m.vx = (fromLeft ? 1 : -1) * (22 + Math.random() * 10);
+          m.vy = -(7 + Math.random() * 5);
+          m.g.rotation.z = Math.atan2(m.vy, m.vx) + Math.PI; // ekor api di belakang arah gerak
+          m.life = 3.5;
+          m.g.visible = true;
+        }
+        spawnT = 0.35 + Math.random() * 0.5;
+      }
+      for (const m of meteors) {
+        if (!m.g.visible) continue;
+        m.life -= dt;
+        m.g.position.x += m.vx * dt;
+        m.g.position.y += m.vy * dt;
+        if (m.life <= 0 || m.g.position.y < -2) m.g.visible = false;
+      }
+    },
+  };
+}

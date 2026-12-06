@@ -31,7 +31,8 @@ Jangan push langsung ke `development` atau `production`.
    - `docs: ...`, `test: ...`, `chore: ...`
 3. **Cek lokal** sebelum push:
    ```bash
-   npm run lint && npm test && npm run build
+   npm run ci          # lint + typecheck + test + build
+   npm run test:e2e    # smoke test di emulasi HP (sekali di awal: npx playwright install chromium)
    ```
 4. **Buka PR ke `development`.** Di deskripsi tulis:
    - apa yang berubah dan kenapa,
@@ -44,10 +45,12 @@ Jangan push langsung ke `development` atau `production`.
 
 | Workflow | Kapan jalan | Ngapain |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | Tiap PR ke `development` / `production` (bisa juga manual) | Node 22: `npm ci` → `npm run lint` → `npm test` → `npm run build` |
-| [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) | Tiap push ke `development` (termasuk merge PR) | Build lalu publish `dist/` ke GitHub Pages |
+| [`ci.yml`](.github/workflows/ci.yml) | Tiap PR ke `development` / `production`, tiap push ke `development` (bisa juga manual) | Job `quality`: lint, typecheck, unit test + coverage (ringkasan di tab Summary), build. Job `e2e`: Playwright buka build di emulasi Pixel 7, pencet "Gas!", gagal kalau ada error JS atau file 404. Job `ci-ok`: ijo cuma kalau dua job itu ijo |
+| [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) | Tiap push ke `development` (termasuk merge PR) | Lint + test + build, lalu publish `dist/` ke GitHub Pages. Test gagal = nggak deploy |
+| [`dependabot.yml`](.github/dependabot.yml) | Mingguan (npm), bulanan (actions) | Buka PR update dependency ke `development` |
 
 Catatan penting:
+- Cek yang dipasang wajib di ruleset cukup **`ci-ok`**. Kalau nambah job baru di CI, masukin ke `needs` job `ci-ok`, jangan ubah ruleset.
 - Link tes publik mengikuti **`development`**, bukan `production`. Jadi apa pun yang di-merge ke `development` langsung bisa dimainkan orang. Itu sebabnya `development` harus selalu dalam kondisi bisa dimainkan.
 - Belum ada deploy khusus buat `production`. Rilis ke app store / Steam masuk Phase 2.
 - `vite.config.ts` pakai `base: './'` supaya build jalan di sub-path `/dinosaur_rush/`. Jangan diganti ke `/`.

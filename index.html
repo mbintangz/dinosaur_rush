@@ -5,19 +5,54 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#8fd3ff">
   <title>Dinosaur Rush</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A6%96%3C/text%3E%3C/svg%3E">
   <style>
     html,body{margin:0;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;background:#8fd3ff;font-family:system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
     #game{position:fixed;inset:0;width:100%;height:100%;display:block}
     #hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
     #hud .top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:calc(env(safe-area-inset-left) + 10px);right:calc(env(safe-area-inset-right) + 10px);display:flex;align-items:center;gap:10px}
     #hud .hearts{font-size:24px;letter-spacing:2px;white-space:nowrap}
-    #hud .bar{flex:1;height:10px;border-radius:6px;background:rgba(0,0,0,.25);overflow:hidden}
+    #hud .bar{flex:1;display:flex;gap:5px;align-items:center}
+    #hud .seg{flex:1;height:10px;border-radius:6px;background:rgba(0,0,0,.25);overflow:hidden;position:relative;opacity:.6}
+    #hud .seg.on{opacity:1;height:12px;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+    #hud .seg>div{height:100%;width:0;background:#ffd23f}
+    #hud .seg.w3>div{background:#ff6a3d}
+    #hud .banner{position:absolute;left:0;right:0;top:28%;text-align:center;font:900 40px system-ui,sans-serif;color:#fff;-webkit-text-stroke:5px #3b2a00;paint-order:stroke fill;opacity:0;pointer-events:none;padding:0 12px}
+    #hud .banner.show{animation:bannerIn 1.5s ease-out both}
+    #hud .banner.danger{color:#ffd23f;-webkit-text-stroke-color:#7a1400}
+    @keyframes bannerIn{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.08)}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+    #vignette{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 55%,rgba(220,20,0,.75) 100%);animation:vig 1s ease-in-out infinite alternate}
+    @keyframes vig{from{filter:brightness(.7)}to{filter:brightness(1.3)}}
     #hud .pause{pointer-events:auto;flex:none;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.6);color:#222;font-size:20px;line-height:48px;padding:0;touch-action:manipulation;box-shadow:0 2px 4px rgba(0,0,0,.15)}
     #hud .pause[hidden]{display:none}
     #countdown{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font:900 140px system-ui,sans-serif;color:#ffd23f;-webkit-text-stroke:6px #3b2a00;paint-order:stroke fill;text-shadow:0 8px 0 rgba(0,0,0,.35)}
     #countdown span{animation:pop .8s ease-out both}
+    #hud .sa{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);width:min(60vw,260px);display:flex;flex-direction:column;align-items:center;gap:5px}
+    #hud .meter{position:relative;width:100%;height:16px;border-radius:9px;background:rgba(0,0,0,.3);overflow:hidden;border:2px solid rgba(255,255,255,.7)}
+    #hud .meter .fill{height:100%;width:0;background:linear-gradient(90deg,#ff9f1c,#ffd23f)}
+    #hud .meter .hint{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:900 12px system-ui,sans-serif;color:#3b2a00;text-shadow:none;letter-spacing:.1em}
+    #hud .meter.full{animation:glow .6s ease-in-out infinite alternate;border-color:#fff3b0}
+    #hud .meter.full .hint{display:flex}
+    #hud .meter.denied{animation:shake .3s}
+    #hud .cd{width:55%;height:4px;border-radius:2px;background:rgba(0,0,0,.25);overflow:hidden}
+    #hud .cd>div{height:100%;width:100%;background:#fff}
+    #hud .fps{bottom:auto;top:calc(env(safe-area-inset-top) + 66px)}
+    @keyframes glow{from{box-shadow:0 0 4px #ffd23f}to{box-shadow:0 0 16px #ffd23f}}
+    @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+    #select{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(20,40,30,.6);color:#fff;text-align:center;overflow-y:auto}
+    #select.show{display:flex}
+    #select h1{margin:0;font-size:36px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+    #select .how{margin:0;font-size:14px;line-height:1.5;opacity:.95;max-width:340px}
+    #select .cards{display:flex;flex-direction:column;gap:10px;width:min(92vw,380px)}
+    #select .card{display:flex;align-items:center;gap:12px;min-height:84px;padding:6px 12px 6px 6px;border-radius:18px;border:3px solid transparent;background:rgba(255,255,255,.92);color:#222;text-align:left;font:inherit;touch-action:manipulation}
+    #select .card.on{border-color:#ffd23f;box-shadow:0 0 0 3px rgba(255,210,63,.45);background:#fffbe6}
+    #select .card img,#select .card .ph{width:76px;height:76px;flex:none;font-size:48px;display:flex;align-items:center;justify-content:center}
+    #select .card .txt{display:flex;flex-direction:column;gap:2px}
+    #select .card b{font-size:20px}
+    #select .card small{font-size:13px;color:#555;line-height:1.35}
+    #select .go,#overlay .alt{font:700 22px system-ui,sans-serif;padding:14px 36px;border:0;border-radius:999px;background:#ffd23f;color:#3b2a00;box-shadow:0 4px 0 #c79b00;touch-action:manipulation}
+    #overlay .alt{font-size:16px;padding:10px 24px;background:rgba(255,255,255,.9);box-shadow:0 3px 0 #bbb}
     @keyframes pop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}45%{transform:scale(1)}100%{transform:scale(1);opacity:1}}
-    #hud .bar>div{height:100%;width:0;background:#ffd23f;border-radius:6px}
     #hud .fps{position:absolute;right:12px;bottom:12px;font:12px monospace}
     #overlay{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:rgba(20,40,30,.55);color:#fff;text-align:center}
     #overlay.show{display:flex}
@@ -28,8 +63,10 @@
 <body>
   <canvas id="game"></canvas>
   <div id="hud"></div>
+  <div id="vignette"></div>
   <div id="countdown"></div>
   <div id="overlay"></div>
+  <div id="select"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -65,8 +65,8 @@ test('stumble timer counts down and clears', () => {
   expect(p.stumbleT).toBeNull();
 });
 
-test('ba/sa are no-ops in sprint 1', () => {
+test('applyCommand routes ba/sa to attacks', () => {
   const p = createPlayer();
-  expect(applyCommand(p, 'ba')).toEqual(p);
-  expect(applyCommand(p, 'sa')).toEqual(p);
+  expect(applyCommand(p, 'ba').baT).toBe(0);
+  expect(applyCommand(p, 'sa')).toEqual(p); // meter kosong
 });
