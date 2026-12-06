@@ -1,12 +1,12 @@
 # Dinosaur Rush 🦖
 
 Game runner 3D di browser: para dinosaurus lari sekuat tenaga menyelamatkan diri dari kepunahan.
-Main satu tangan di HP, sekali main sekitar 1,5 menit, cocok buat anak 5 tahun sampai orang dewasa yang lagi di kendaraan umum.
+Main satu tangan di HP, satu stage 1,5 sampai 3 menit, cocok buat anak 5 tahun sampai orang dewasa yang lagi di kendaraan umum.
 
 **▶️ Main sekarang:** https://mbintangz.github.io/dinosaur_rush/
 (paling enak di Chrome Android, posisi HP tegak. Di PC juga bisa pakai keyboard.)
 
-<p align="center"><img src="docs/img/cara-main-02-lari.jpg" alt="Bronto lari di jalur tengah, ada gapura daun, batang kayu, dan batu di depan" width="260"></p>
+<p align="center"><img src="docs/img/cara-main-01-peta-baru.jpg" alt="Peta stage: Tutorial, Stage 1, Stage 2 dan 3 terkunci" width="220"> <img src="docs/img/cara-main-05-lari.jpg" alt="Bronto lari dengan bar jurus penuh" width="220"> <img src="docs/img/cara-main-06-wave3.jpg" alt="Wave 3 dengan langit merah dan meteor" width="220"></p>
 
 ## Isi dokumentasi
 
@@ -15,27 +15,20 @@ Main satu tangan di HP, sekali main sekitar 1,5 menit, cocok buat anak 5 tahun s
 | Pemain (anak, orang tua, siapa aja) | [Panduan cara main](docs/CARA-MAIN.md) |
 | Yang mau ikut ngoding | [Panduan kontribusi](CONTRIBUTING.md) |
 | Yang mau tau arah game-nya | [Dokumen desain v1](docs/superpowers/specs/2026-12-06-dinosaur-rush-design.md) |
-| Yang mau tau detail sprint | [Rencana Sprint 1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [Rencana Sprint 2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) |
+| Yang mau tau detail sprint | Rencana [S1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [S2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) · [S3](docs/superpowers/plans/2026-12-06-sprint3-waves-danger.md) · [S4](docs/superpowers/plans/2026-12-06-sprint4-stages-tutorial.md) · [S5](docs/superpowers/plans/2026-12-06-sprint5-missions-progress.md) · [S6](docs/superpowers/plans/2026-12-06-sprint6-assets-audio-perf.md) |
 
-## Status sekarang: Sprint 1 (lari inti) ✅
+## Status sekarang: Sprint 1–5 ✅, Sprint 6 🚧
 
-Yang **sudah bisa dimainkan** di link di atas:
-- Bronto (versi placeholder) lari otomatis di **3 jalur**.
-- Geser buat pindah jalur, lompat, dan nunduk. Di PC pakai panah atau WASD.
-- 3 jenis rintangan: **batu** (harus pindah jalur), **batang kayu** (lompati), **gapura daun** (nunduk).
-- **3 nyawa**. Nabrak = nyawa kurang 1, dino kesandung, melambat, dan kebal sebentar. HP bergetar kalau didukung.
-- **Garis finish** kotak-kotak di ujung stage (sekitar 90 detik).
-- Jeda: tombol ⏸, tombol P/Esc di PC, dan otomatis jeda kalau pindah app atau layar mati. Lanjut selalu lewat hitung mundur 3-2-1.
+Yang **sudah bisa dimainkan** di link di atas (detail lengkapnya di [panduan cara main](docs/CARA-MAIN.md)):
 
-Yang **masih rencana** (belum ada di game, jangan dicari dulu ya):
-
-| Sprint | Isi |
-|---|---|
-| S2 | Bronto, T-Rex, Stego dengan serangan sendiri-sendiri. Tap = Basic Attack, tahan = Special Attack, meter energi, rintangan yang bisa dihancurkan |
-| S3 | 3 wave per stage (rintangan x1, x2, x3), efek *danger* di wave 3, awan debu meteor yang mengejar, ulang dari awal wave kalau nyawa habis |
-| S4 | Tutorial + 3 stage bertema: Land (sungai, padang hijau), Dirt (danau lumpur, gurun), Forest (rawa, hutan) |
-| S5 | Misi, bintang, telur emas, buka dino & stage baru, simpan progres di HP, peta stage |
-| S6 | Model 3D, musik, dan efek suara original + optimasi performa |
+| Sprint | Isi | Status |
+|---|---|---|
+| S1 | Lari otomatis 3 jalur, geser buat pindah jalur/lompat/nunduk, 3 nyawa, finish, jeda (tombol ⏸, P/Esc, otomatis saat pindah app) + hitung mundur 3-2-1 | ✅ |
+| S2 | 3 dino: **Bronto, T-Rex, Stego**. Tap = serangan biasa, tahan = jurus spesial pakai bar jurus, tumpukan batu yang bisa dipecahin | ✅ |
+| S3 | 3 wave per stage (makin rapat), efek bahaya di wave 3 (langit merah, meteor, getar), awan debu meteor yang ngejar, nyawa habis = ulang dari awal wave | ✅ |
+| S4 | Peta stage, **tutorial 6 langkah** (nggak bisa kalah, dino nunggu sampai input benar), 3 stage bertema: Sungai & Padang Hijau (90 dtk), Danau Lumpur & Gurun (135 dtk), Rawa & Hutan (180 dtk), dino rekomendasi per stage | ✅ |
+| S5 | Telur emas, 5 misi per stage (15 bintang), buka dino & stage pakai bintang, layar hasil, progres disimpan otomatis di HP (localStorage) | ✅ |
+| S6 | Model 3D original (glTF), musik & efek suara (Web Audio), kualitas grafis otomatis | 🚧 rencana |
 
 Nanti dibungkus jadi app Android, iOS, dan PC (Phase 2).
 
@@ -70,9 +63,18 @@ Bisa dipakai di lokal maupun di link Pages, contoh `https://mbintangz.github.io/
 
 | Param | Fungsi |
 |---|---|
-| `?len=100` | Panjang stage dipendekin (default 900 ≈ 90 detik). Di bawah 60 nggak ada rintangan, enak buat ngetes layar Tamat |
+| `?len=100` | Panjang stage dipendekin (default ikut stage: 900/1350/1800). Nggak berlaku di tutorial. Di bawah 60 nggak ada rintangan, enak buat ngetes layar Tamat |
 | `?seed=42` | Susunan rintangan selalu sama, buat ngulang bug |
 | `?fps=1` | Tampilkan FPS di pojok kanan bawah |
+| `?stage=land` | Lewati peta & pilih dino, langsung main (`tutorial`, `land`, `dirt`, `forest`) |
+| `?meter=100` | Mulai dengan bar jurus penuh (ngetes jurus spesial) |
+| `?hearts=1` | Mulai dengan 1 nyawa (ngetes "Coba lagi dari Wave N") |
+| `?start=600` | Mulai di jarak tertentu (misal langsung ke wave 3) |
+| `?obs=0` | Tanpa rintangan (ngetes misi/unlock) |
+| `?eggs=all` | Telur emas di semua tempat kosong (ngetes misi telur) |
+| `?debug=1` | Pasang `window.drView` buat QA (cek kebocoran GPU) |
+
+Progres disimpan di `localStorage` key `dr.save.v1`. Buat mulai dari nol, hapus key itu lewat DevTools atau buka di jendela Incognito.
 
 ## Tech stack & struktur
 
@@ -80,18 +82,20 @@ Vite 8 · TypeScript ~6.0 · Three.js 0.187 · Vitest · ESLint (typescript-esli
 
 ```
 src/
-  logic/    aturan game murni: player, track, tabrakan, nyawa, finish (tanpa Three.js/DOM)
+  logic/    aturan game murni (tanpa Three.js/DOM): player, dinos, track, waves, chaser,
+            stages, tutorial, missions, progress (save), game
   input/    sentuhan & keyboard -> Command ('left' | 'right' | 'jump' | 'duck' | 'ba' | 'sa')
-  render/   Three.js: scene, dino, rintangan, material toon
-  ui/       HUD (nyawa, progres, tombol jeda, hitung mundur) & overlay
+  render/   Three.js: scene, dino, rintangan, tema per stage, telur, efek & bahaya
+  ui/       HUD, peta stage, pilih dino, prompt tutorial, daftar misi, layar hasil
   main.ts   game loop (substep, auto-pause, event -> getar/overlay)
 office/     halaman virtual office (/office/), terpisah dari kode game
 scripts/    office-status.sh buat agent update status
-tests/      unit test (logic + gesture)
+tests/      unit test (logic, gesture, office)
+e2e/        smoke test Playwright di emulasi Pixel 7
 docs/       desain, rencana sprint, panduan
 ```
 
-Angka tuning (kecepatan, durasi lompat/nunduk, nyawa, panjang stage) ada di [`src/logic/config.ts`](src/logic/config.ts).
+Angka tuning ada di data, bukan disebar di kode: gerak dasar di [`config.ts`](src/logic/config.ts), serangan di [`dinos.ts`](src/logic/dinos.ts), wave di [`waves.ts`](src/logic/waves.ts), stage di [`stages.ts`](src/logic/stages.ts), misi di [`missions.ts`](src/logic/missions.ts), syarat unlock di [`progress.ts`](src/logic/progress.ts).
 
 ## Virtual office
 
