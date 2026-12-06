@@ -15,7 +15,7 @@ Main satu tangan di HP, sekali main sekitar 1,5 menit, cocok buat anak 5 tahun s
 | Pemain (anak, orang tua, siapa aja) | [Panduan cara main](docs/CARA-MAIN.md) |
 | Yang mau ikut ngoding | [Panduan kontribusi](CONTRIBUTING.md) |
 | Yang mau tau arah game-nya | [Dokumen desain v1](docs/superpowers/specs/2026-12-06-dinosaur-rush-design.md) |
-| Yang mau tau detail Sprint 1 | [Rencana Sprint 1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) |
+| Yang mau tau detail sprint | [Rencana Sprint 1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [Rencana Sprint 2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) |
 
 ## Status sekarang: Sprint 1 (lari inti) ✅
 
@@ -81,11 +81,17 @@ src/
   render/   Three.js: scene, dino, rintangan, material toon
   ui/       HUD (nyawa, progres, tombol jeda, hitung mundur) & overlay
   main.ts   game loop (substep, auto-pause, event -> getar/overlay)
+office/     halaman virtual office (/office/), terpisah dari kode game
+scripts/    office-status.sh buat agent update status
 tests/      unit test (logic + gesture)
 docs/       desain, rencana sprint, panduan
 ```
 
 Angka tuning (kecepatan, durasi lompat/nunduk, nyawa, panjang stage) ada di [`src/logic/config.ts`](src/logic/config.ts).
+
+## Virtual office
+
+Pantau tim di https://mbintangz.github.io/dinosaur_rush/office/ (kode di `office/`, ikut di-build sebagai halaman kedua Vite). Agent update status pakai `scripts/office-status.sh`, aturannya di [office/STATUS_PROTOCOL.md](office/STATUS_PROTOCOL.md).
 
 ## Branch & deploy (singkat)
 
