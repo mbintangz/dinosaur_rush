@@ -8,10 +8,15 @@ Dites lewat link di Chrome Android, nanti dibungkus ke Android/iOS/PC.
 - `production`: hanya untuk rilis. Masuk lewat PR dari `development`.
 
 ## CI/CD
-- **CI** (`.github/workflows/ci.yml`): jalan di setiap PR ke `development`/`production`.
-  Kalau ada `package.json`, menjalankan `npm ci`, `npm run lint`, `npm test`, `npm run build` (yang tersedia saja).
-- **Deploy** (`.github/workflows/deploy-pages.yml`): setiap push ke `development` di-deploy ke GitHub Pages
-  supaya bisa langsung dites dari HP. Kalau ada script `build`, folder `dist/` yang dipublish; kalau tidak, isi repo apa adanya.
+- **CI** (`.github/workflows/ci.yml`): jalan di setiap PR ke `development`/`production` dan push ke `development`.
+  1. `quality`: lint, typecheck, unit test + coverage (ringkasan di tab Summary), build.
+  2. `e2e`: smoke test Playwright, build dibuka di emulasi Pixel 7, klik "Gas!", game harus jalan tanpa error/404.
+  3. `ci-ok`: lolos cuma kalau dua job di atas lolos. **Ini cek yang dijadikan wajib di ruleset.**
+- **Deploy** (`.github/workflows/deploy-pages.yml`): setiap push ke `development` di-lint, dites, di-build, lalu
+  di-deploy ke GitHub Pages: https://mbintangz.github.io/dinosaur_rush/ . Kalau lint/test gagal, tidak deploy.
+- **Dependabot** (`.github/dependabot.yml`): PR update dependency mingguan ke `development`.
+
+Jalanin semua cek sebelum buka PR: `npm run ci` lalu `npm run test:e2e`.
 
 ## Main lokal (developer)
 ```bash

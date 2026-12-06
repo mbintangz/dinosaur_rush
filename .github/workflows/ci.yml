@@ -3,51 +3,87 @@ name: CI
 on:
   pull_request:
     branches: [development, production]
+  push:
+    branches: [development]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  quality:
+    name: Lint, typecheck, unit test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
-      - name: Cek package.json
-        id: pkg
-        run: |
-          if [ -f package.json ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
-
-      - name: Belum ada package.json
-        if: steps.pkg.outputs.exists == 'false'
-        run: |
-          echo "Belum ada package.json, cek dasar saja."
-          test -f index.html && echo "index.html ada."
-
       - uses: actions/setup-node@v4
-        if: steps.pkg.outputs.exists == 'true'
         with:
           node-version: 22
           cache: npm
-
-      - name: Install
-        if: steps.pkg.outputs.exists == 'true'
-        run: npm ci
-
+      - run: npm ci
       - name: Lint
-        if: steps.pkg.outputs.exists == 'true'
-        run: npm run lint --if-present
-
-      - name: Test
-        if: steps.pkg.outputs.exists == 'true'
-        run: npm test --if-present
-
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit test + coverage
+        run: npm run test:coverage
+      - name: Ringkasan coverage
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node -e "const t=require('./coverage/coverage-summary.json').total;console.log('| Metrik | % |\n|---|---|\n'+['lines','statements','functions','branches'].map(k=>'| '+k+' | '+t[k].pct+' |').join('\n'))" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Build
-        if: steps.pkg.outputs.exists == 'true'
-        run: npm run build --if-present
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  e2e:
+    name: Smoke test di emulasi HP Android
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  ci-ok:
+    # Satu cek ini yang dijadikan wajib di ruleset production/development.
+    name: ci-ok
+    if: always()
+    needs: [quality, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Semua cek harus lolos
+        run: |
+          if [ "${{ needs.quality.result }}" != "success" ] || [ "${{ needs.e2e.result }}" != "success" ]; then
+            echo "quality=${{ needs.quality.result }} e2e=${{ needs.e2e.result }}"; exit 1
+          fi
