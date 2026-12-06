@@ -37,5 +37,8 @@ Param debug di URL: `?len=100` (stage pendek), `?seed=42` (track tetap), `?fps=1
 - `src/render/`: Three.js, cuma membaca state.
 - `src/ui/`: HUD & overlay.
 
+## Virtual office
+Pantau tim di https://mbintangz.github.io/dinosaur_rush/office/ (kode di `office/`). Agent update status pakai `scripts/office-status.sh`, aturannya di [office/STATUS_PROTOCOL.md](office/STATUS_PROTOCOL.md).
+
 ## Status
 Sprint 1: lari inti (Bronto placeholder, 3 jalur, lompat/nunduk, 3 nyawa, finish).

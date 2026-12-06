@@ -14,6 +14,7 @@ const DECOR_SPACING = 9;
 const DECOR_COUNT = 16;
 /** Target FOV horizontal supaya 3 lane selalu kelihatan di layar portrait. */
 const TARGET_HFOV_DEG = 58;
+const FAST_FALL_SECS = 0.08;
 
 function stripeTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -141,6 +142,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const obstacles = createObstacleView(scene);
 
   let dinoX = CONFIG.laneX[1];
+  let dinoY = 0;
   let flashT = 0;
   let shakeT = 0;
   let clock = 0;
@@ -165,6 +167,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     },
     reset() {
       dinoX = CONFIG.laneX[1];
+      dinoY = 0;
       flashT = shakeT = 0;
     },
     render(s, dt) {
@@ -174,7 +177,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       // lerp x ke lane target (~0.12 dtk)
       const targetX = CONFIG.laneX[p.lane];
       dinoX += (targetX - dinoX) * (1 - Math.exp(-dt / 0.035));
-      dino.group.position.set(dinoX, playerHeight(p), 0);
+      // Fast-fall (nunduk di udara) turun mulus ~0.08 dtk, bukan teleport ke tanah.
+      const h = playerHeight(p);
+      dinoY = h < dinoY ? Math.max(h, dinoY - (CONFIG.jumpHeight / FAST_FALL_SECS) * dt) : h;
+      dino.group.position.set(dinoX, dinoY, 0);
       dino.group.rotation.z = (dinoX - targetX) * 0.12;
 
       flashT = Math.max(0, flashT - dt);

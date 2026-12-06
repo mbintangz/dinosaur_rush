@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dinosaur Rush HQ · Virtual Office</title>
+  <link rel="stylesheet" href="./src/ui/office.css">
+</head>
+<body>
+  <header>
+    <h1>🦕 Dinosaur Rush HQ</h1>
+    <span class="live" id="live">⏳ memuat…</span>
+    <span class="clock" id="clock"></span>
+    <select id="theme" aria-label="Tema">
+      <option value="auto">Auto</option>
+      <option value="day">Siang</option>
+      <option value="night">Malam</option>
+    </select>
+  </header>
+  <section id="stats"></section>
+  <main>
+    <div id="scene"><canvas></canvas></div>
+    <aside id="panel"></aside>
+  </main>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
