@@ -36,13 +36,15 @@ test('every row leaves at least one lane without a block, and no lane twice', ()
   }
 });
 
-test('rows are 14-22 units apart, sorted, unique ids', () => {
+test('wave-1 rows are 16-22 units apart, sorted, unique ids', () => {
   const track = generateTrack(3, 900);
-  const zs = [...new Set(track.map((o) => o.z))];
+  const zs = [...new Set(track.filter((o) => o.wave === 0).map((o) => o.z))];
   for (let i = 1; i < zs.length; i++) {
-    expect(zs[i] - zs[i - 1]).toBeGreaterThanOrEqual(14);
+    expect(zs[i] - zs[i - 1]).toBeGreaterThanOrEqual(16);
     expect(zs[i] - zs[i - 1]).toBeLessThanOrEqual(22);
   }
+  const all = track.map((o) => o.z);
+  expect(all).toEqual([...all].sort((a, b) => a - b));
   expect(new Set(track.map((o) => o.id)).size).toBe(track.length);
 });
 

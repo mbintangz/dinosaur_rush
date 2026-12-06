@@ -1,5 +1,6 @@
 import type { Lane } from './player';
 import { createRng } from './rng';
+import { WAVE_BREATHER, WAVE_INDICES, WAVES, waveBounds, type WaveIndex } from './waves';
 
 /** block = harus pindah lane, low = lompati, high = nunduk di bawahnya, rock = batu pecah (bisa dihancurkan BA). */
 export type ObstacleKind = 'block' | 'low' | 'high' | 'rock';
@@ -11,12 +12,11 @@ export interface Obstacle {
   readonly lane: Lane;
   readonly z: number;
   readonly kind: ObstacleKind;
+  readonly wave: WaveIndex;
 }
 
 const START_Z = 30;
 const END_MARGIN = 30;
-const MIN_GAP = 14;
-const MAX_GAP = 22;
 /** Bobot jenis rintangan (total 100). */
 const KIND_WEIGHTS: readonly [ObstacleKind, number][] = [
   ['rock', 30],
@@ -41,15 +41,22 @@ export function generateTrack(seed: number, length: number): Obstacle[] {
   const out: Obstacle[] = [];
   let id = 1;
 
-  for (let z = START_Z; z <= length - END_MARGIN; z += int(MIN_GAP, MAX_GAP)) {
-    const count = rnd() < 0.35 ? 2 : 1;
-    const lanes = [...LANES];
-    for (let i = 0; i < count; i++) {
-      const lane = lanes.splice(int(0, lanes.length - 1), 1)[0];
-      out.push({ id: id++, lane, z, kind: pickKind(rnd()) });
+  for (const wave of WAVE_INDICES) {
+    const spec = WAVES[wave];
+    const { start, end } = waveBounds(length, wave);
+    const first = Math.max(START_Z, start + (wave === 0 ? START_Z : WAVE_BREATHER));
+    const last = Math.min(end, length - END_MARGIN);
+    // Baris pertama wave ini juga dijaga jaraknya dari baris terakhir wave sebelumnya.
+    const prevZ = out.length ? out[out.length - 1].z : -Infinity;
+    for (let z = Math.max(Math.ceil(first), prevZ + spec.gapMin); z < last || (wave === 2 && z <= last); z += int(spec.gapMin, spec.gapMax)) {
+      const count = rnd() < spec.pDouble ? 2 : 1;
+      const lanes = [...LANES];
+      for (let i = 0; i < count; i++) {
+        const lane = lanes.splice(int(0, lanes.length - 1), 1)[0];
+        out.push({ id: id++, lane, z, kind: pickKind(rnd()), wave });
+      }
     }
   }
-  // Dengan maksimal 2 per baris & lane unik, minimal satu lane selalu kosong (bebas block/rock).
-  // Test-nya tetap dijaga untuk Sprint 3 saat kepadatan (wave x2/x3) naik.
+  // Maksimal 2 per baris & lane unik -> minimal satu lane selalu bebas block/rock.
   return out;
 }

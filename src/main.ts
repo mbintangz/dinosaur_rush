@@ -1,6 +1,7 @@
 import { createInput } from './input/input';
 import { CONFIG } from './logic/config';
-import { createGame, setPaused, startCountdown, stepGame, type GameEvent, type GameState } from './logic/game';
+import { createGame, retryWave, setPaused, startCountdown, stepGame, type GameEvent, type GameState } from './logic/game';
+import { CHASER } from './logic/chaser';
 import { DINO_IDS, isDinoId, SA_METER_MAX, type DinoId } from './logic/dinos';
 import { dinoPortraits } from './render/preview';
 import { createScene } from './render/scene';
@@ -14,6 +15,11 @@ const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const showFps = params.get('fps') === '1';
 // ?meter=100 -> mulai dengan meter SA penuh (buat ngetes jurus spesial)
 const debugMeter = Math.min(SA_METER_MAX, Math.max(0, Number(params.get('meter')) || 0));
+// ?hearts=1 -> mulai dengan 1 nyawa (buat ngetes "Coba lagi dari wave")
+const debugHearts = Math.min(3, Math.max(0, Math.floor(Number(params.get('hearts')) || 0)));
+// ?start=200 -> mulai di jarak tertentu (buat ngetes wave 3 langsung)
+const debugStart = Math.max(0, Number(params.get('start')) || 0);
+let retried = false;
 
 const DINO_KEY = 'dr.dino';
 let dino: DinoId = (() => {
@@ -38,7 +44,8 @@ let started = false;
 /** Mulai lari baru. Layar "Gas!" pertama langsung jalan; restart lewat hitung mundur. */
 function startRun(withCountdown: boolean) {
   const g = createGame(newSeed(), debugLen, dino);
-  const fresh = debugMeter ? { ...g, player: { ...g.player, meter: debugMeter } } : g;
+  const fresh = { ...g, distance: Math.min(debugStart, g.stageLength - 1), player: { ...g.player, meter: debugMeter || g.player.meter, hearts: debugHearts || g.player.hearts } };
+  retried = false;
   view.setDino(dino);
   state = withCountdown ? startCountdown(fresh) : fresh;
   view.reset();
@@ -104,6 +111,31 @@ function handle(e: GameEvent) {
     navigator.vibrate?.([20, 40, 20]);
   } else if (e.type === 'saDenied') {
     hud.denied();
+  } else if (e.type === 'waveStart' && e.wave !== undefined) {
+    if (e.wave === 2) {
+      hud.banner('Wave 3! AWAS METEOR!', true);
+      view.shake(0.4);
+      navigator.vibrate?.([100, 50, 100]);
+    } else if (e.wave === 1) hud.banner('Wave 2!');
+    else if (retried) hud.banner('Wave 1!');
+  } else if (e.type === 'caught') {
+    navigator.vibrate?.([100, 50, 100]);
+  } else if (e.type === 'waveFailed') {
+    navigator.vibrate?.([60, 60, 120]);
+    const n = (e.wave ?? 0) + 1;
+    hud.showOverlay({
+      title: 'Coba lagi!',
+      subtitle: `Mulai lagi dari Wave ${n}`,
+      button: 'Ulangi wave',
+      onPress: () => {
+        state = retryWave(state);
+        retried = true;
+        view.resetTo(state);
+        input.drain();
+        hud.hideOverlay();
+      },
+      alt: { label: 'Ganti dino', onPress: () => pickDino(true) },
+    });
   } else if (e.type === 'gameover') {
     navigator.vibrate?.([60, 60, 120]);
     hud.showOverlay({
@@ -143,6 +175,8 @@ function frame(now: number) {
 
   view.render(state, started && state.status === 'running' ? frameDt : 0);
   hud.update(state);
+  const gap = state.chaserGap;
+  hud.setVignette(gap === null || !started ? 0 : Math.max(0, 1 - gap / CHASER.maxGap), gap !== null && gap < 5 ? 3 : 1);
 
   if (showFps) {
     fpsFrames++;

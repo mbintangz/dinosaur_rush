@@ -9,26 +9,36 @@ export interface Hud {
   hideOverlay(): void;
   /** Meter goyang: SA ditolak karena belum penuh. */
   denied(): void;
+  /** Teks besar 1.5 dtk di tengah layar ("Wave 2!"). */
+  banner(text: string, danger?: boolean): void;
+  /** Vinyet merah di pinggir layar: intensitas 0..1, kedip per detik. */
+  setVignette(intensity: number, pulseHz: number): void;
 }
 
 export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HTMLElement, onPause: () => void): Hud {
   root.innerHTML = `
     <div class="top">
       <div class="hearts" aria-label="nyawa"></div>
-      <div class="bar"><div></div></div>
+      <div class="bar"><div class="seg"><div></div></div><div class="seg"><div></div></div><div class="seg w3"><div></div></div></div>
       <button class="pause" type="button" aria-label="Jeda">⏸</button>
     </div>
     <div class="sa">
       <div class="meter"><div class="fill"></div><span class="hint">TAHAN!</span></div>
       <div class="cd"><div></div></div>
     </div>
+    <div class="banner"></div>
     <div class="fps"></div>`;
+  const segs = [...root.querySelectorAll<HTMLDivElement>('.seg')];
+  const segFills = segs.map((x) => x.firstElementChild as HTMLDivElement);
+  const bannerEl = root.querySelector<HTMLDivElement>('.banner')!;
+  const vignette = document.querySelector<HTMLDivElement>('#vignette');
+  let lastWave = -1;
+  let lastVig = '';
   const meter = root.querySelector<HTMLDivElement>('.meter')!;
   const fill = root.querySelector<HTMLDivElement>('.meter .fill')!;
   const cd = root.querySelector<HTMLDivElement>('.cd > div')!;
   let lastMeter = -1;
   let lastCd = -1;
-  const bar = root.querySelector<HTMLDivElement>('.bar > div')!;
   const hearts = root.querySelector<HTMLDivElement>('.hearts')!;
   const fps = root.querySelector<HTMLDivElement>('.fps')!;
   const pauseBtn = root.querySelector<HTMLButtonElement>('.pause')!;
@@ -53,7 +63,12 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       const pct = Math.round(progress(s) * 1000) / 10;
       if (pct !== lastPct) {
         lastPct = pct;
-        bar.style.width = `${pct}%`;
+        const p3 = progress(s) * 3;
+        segFills.forEach((f, i) => (f.style.width = `${Math.min(1, Math.max(0, p3 - i)) * 100}%`));
+      }
+      if (s.wave !== lastWave) {
+        lastWave = s.wave;
+        segs.forEach((x, i) => x.classList.toggle('on', i === s.wave));
       }
       pauseBtn.hidden = !(s.status === 'running' || s.status === 'countdown');
       if (s.player.meter !== lastMeter) {
@@ -76,6 +91,21 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
     },
     setFps(v) {
       fps.textContent = v === null ? '' : `${v} fps`;
+    },
+    banner(text, danger = false) {
+      bannerEl.textContent = text;
+      bannerEl.classList.toggle('danger', danger);
+      bannerEl.classList.remove('show');
+      void bannerEl.offsetWidth;
+      bannerEl.classList.add('show');
+    },
+    setVignette(intensity, hz) {
+      if (!vignette) return;
+      const key = `${Math.round(intensity * 20)}|${hz}`;
+      if (key === lastVig) return;
+      lastVig = key;
+      vignette.style.opacity = String(Math.round(intensity * 20) / 20);
+      vignette.style.animationDuration = `${1 / hz / 2}s`;
     },
     denied() {
       meter.classList.remove('denied');
