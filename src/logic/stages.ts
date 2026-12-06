@@ -15,6 +15,8 @@ export interface StageDef {
   /** Tambahan peluang baris isi 2 rintangan di tiap wave (dibatasi 0.85). */
   readonly pDoubleBonus: number;
   readonly theme: ThemeId;
+  /** Telur emas di track (≈1.6× target misi telur). */
+  readonly eggCount: number;
 }
 
 /** Keputusan Rukia, Sprint 4. Kesulitan naik lewat panjang, campuran, dan baris ganda; kecepatan tetap. */
@@ -28,6 +30,7 @@ export const STAGES: Record<Exclude<StageId, 'tutorial'>, StageDef> = {
     kindWeights: { rock: 30, block: 25, low: 25, high: 20 },
     pDoubleBonus: 0,
     theme: 'land',
+    eggCount: 64,
   },
   dirt: {
     id: 'dirt',
@@ -38,6 +41,7 @@ export const STAGES: Record<Exclude<StageId, 'tutorial'>, StageDef> = {
     kindWeights: { rock: 40, block: 25, low: 20, high: 15 },
     pDoubleBonus: 0.05,
     theme: 'dirt',
+    eggCount: 96,
   },
   forest: {
     id: 'forest',
@@ -48,6 +52,7 @@ export const STAGES: Record<Exclude<StageId, 'tutorial'>, StageDef> = {
     kindWeights: { rock: 25, block: 20, low: 25, high: 30 },
     pDoubleBonus: 0.1,
     theme: 'forest',
+    eggCount: 128,
   },
 };
 

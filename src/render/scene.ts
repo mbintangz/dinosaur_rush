@@ -10,6 +10,7 @@ import { createDust } from './dust';
 import { toon } from './materials';
 import { createObstacleView } from './obstacles';
 import { createDecor } from './decor';
+import { createEggView } from './eggs';
 import { THEMES, type Theme, type ThemeId } from './themes';
 
 const TRACK_WIDTH = 6.6;
@@ -75,6 +76,8 @@ export interface SceneView {
   hit(): void;
   /** Rintangan pecah: ledakan bintang di posisinya. */
   breakAt(lane: Lane, z: number, distance: number): void;
+  /** Telur keambil: kilau kecil di posisi telur. */
+  eggAt(lane: Lane, z: number, distance: number): void;
   setDino(id: DinoId): void;
   /** Goyang kamera (detik). */
   shake(secs: number): void;
@@ -132,6 +135,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
   let obstacles = createObstacleView(scene, theme.skins);
   const fx = createFx(scene);
+  const eggView = createEggView(scene);
   const danger = createDanger(scene, renderer, fog);
   danger.setBase(theme.sky, theme.fog);
   const dust = createDust(scene);
@@ -165,6 +169,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     breakAt(lane, z, distance) {
       fx.burst(CONFIG.laneX[lane], 0, -(z - distance));
       shakeT = Math.max(shakeT, 0.08);
+    },
+    eggAt(lane, z, distance) {
+      fx.dust(CONFIG.laneX[lane], 0.6, -(z - distance));
     },
     setDino(id) {
       if (id === dinoId) return;
@@ -260,6 +267,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       finish.visible = s.stageLength - s.distance < 80;
 
       obstacles.sync(s.obstacles, s.distance, s.brokenIds);
+      eggView.sync(s.eggs, s.collected, s.distance, clock);
 
       const shake = shakeT > 0 ? shakeT * 1.2 : 0;
       camera.position.set(dinoX * 0.45 + (Math.random() - 0.5) * shake, 6.2 + (Math.random() - 0.5) * shake, 6.8);

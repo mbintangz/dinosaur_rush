@@ -1,4 +1,6 @@
 import { DINO_IDS, DINOS, type DinoId } from '../logic/dinos';
+import type { MissionStage } from '../logic/missions';
+import { createMissionList } from './missionList';
 
 const BLURB: Record<DinoId, string> = {
   bronto: 'Tap: Dash pecahin batu · Tahan: Guling x2, kebal',
@@ -6,9 +8,19 @@ const BLURB: Record<DinoId, string> = {
   stego: 'Tap: Dash pecahin batu · Tahan: Putar ekor 3 jalur',
 };
 
+export interface SelectOpts {
+  recommended?: DinoId;
+  stageName?: string;
+  onBack?: () => void;
+  /** Bintang yang masih dibutuhkan per dino (null/absen = kebuka). */
+  locked?: Partial<Record<DinoId, number>>;
+  /** Stage + bintang yang sudah didapat, buat daftar misi. */
+  missions?: { stage: MissionStage; stars: readonly boolean[] };
+}
+
 export interface Select {
   /** recommended: dino rekomendasi stage (dapat badge "Rekomendasi", pilihan tetap bebas). */
-  show(current: DinoId, onGo: (id: DinoId) => void, opts?: { recommended?: DinoId; stageName?: string; onBack?: () => void }): void;
+  show(current: DinoId, onGo: (id: DinoId) => void, opts?: SelectOpts): void;
   hide(): void;
 }
 
@@ -16,12 +28,14 @@ export interface Select {
 export function createSelect(root: HTMLElement, portraits: Record<DinoId, string>): Select {
   return {
     show(current, onGo, opts = {}) {
-      let picked = current;
+      const isLocked = (id: DinoId) => opts.locked?.[id] !== undefined;
+      let picked = isLocked(current) ? (DINO_IDS.find((d) => !isLocked(d)) ?? 'bronto') : current;
       const sub = opts.stageName ? `<p class="stage-name">${opts.stageName}</p>` : '';
       root.innerHTML = `
         <h1>Pilih dino</h1>${sub}
         <p class="how">Geser kiri/kanan pindah jalur, atas lompat, bawah nunduk.<br>Tap = serangan, tahan = jurus spesial (kalau bar penuh).</p>
         <div class="cards"></div>
+        <div class="mlist"></div>
         <button class="go" type="button">Gas!</button>
         ${opts.onBack ? '<button class="back" type="button">← Ganti stage</button>' : ''}`;
       const cards = root.querySelector<HTMLDivElement>('.cards')!;
@@ -33,6 +47,14 @@ export function createSelect(root: HTMLElement, portraits: Record<DinoId, string
         b.dataset.id = id;
         const img = portraits[id] ? `<img alt="" src="${portraits[id]}">` : '<span class="ph">🦕</span>';
         const rec = opts.recommended === id ? '<span class="badge">Rekomendasi</span>' : '';
+        const need = opts.locked?.[id];
+        if (need !== undefined) {
+          b.classList.add('locked');
+          b.disabled = true;
+          b.innerHTML = `${img}<span class="txt"><b>🔒 ${DINOS[id].name}</b><small>Butuh ${need}★</small></span>${rec}`;
+          cards.append(b);
+          continue;
+        }
         b.innerHTML = `${img}<span class="txt"><b>${DINOS[id].name}</b><small>${BLURB[id]}</small></span>${rec}`;
         b.addEventListener('click', () => {
           picked = id;
@@ -41,6 +63,10 @@ export function createSelect(root: HTMLElement, portraits: Record<DinoId, string
         cards.append(b);
       }
       paint();
+      const ml = root.querySelector<HTMLDivElement>('.mlist')!;
+      if (opts.missions) createMissionList(ml).render(opts.missions.stage, null, opts.missions.stars);
+      else ml.remove();
+      if (opts.missions) root.querySelector('.how')?.remove(); // layar HP pendek: misi lebih penting
       root.querySelector<HTMLButtonElement>('.go')!.addEventListener('click', () => onGo(picked), { once: true });
       if (opts.onBack) root.querySelector<HTMLButtonElement>('.back')!.addEventListener('click', opts.onBack, { once: true });
       root.classList.add('show');

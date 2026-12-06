@@ -14,7 +14,7 @@ import {
   type Lane,
   type PlayerState,
 } from './player';
-import { generateTrack, isBreakableByBa, type Obstacle } from './track';
+import { generateEggs, generateTrack, isBreakableByBa, type Egg, type Obstacle } from './track';
 import { waveAt, waveBounds, type WaveIndex } from './waves';
 import { STAGES, type StageId } from './stages';
 import { TUTORIAL, TUTORIAL_STEPS, createTutorialState, tutorialStepZ, tutorialTrack, type TutorialState } from './tutorial';
@@ -36,13 +36,22 @@ export interface GameEvent {
     | 'caught'
     | 'tutorialPrompt'
     | 'tutorialStepDone'
-    | 'tutorialDone';
+    | 'tutorialDone'
+    | 'egg';
   readonly wave?: WaveIndex;
   /** Index step tutorial (event tutorial*). */
   readonly step?: number;
   readonly obstacleId?: number;
   readonly lane?: Lane;
   readonly z?: number;
+  readonly eggId?: number;
+}
+
+/** Statistik satu run buat misi. hits nggak ikut di-reset saat retry wave. */
+export interface RunStats {
+  readonly eggs: number;
+  readonly rocks: number;
+  readonly hits: number;
 }
 
 export interface GameState {
@@ -70,6 +79,9 @@ export interface GameState {
   readonly chaserGap: number | null;
   /** Mesin step tutorial; null di stage biasa. */
   readonly tutorial: TutorialState | null;
+  readonly eggs: readonly Egg[];
+  readonly collected: ReadonlySet<number>;
+  readonly runStats: RunStats;
 }
 
 export interface WaveSnapshot {
@@ -79,6 +91,9 @@ export interface WaveSnapshot {
   readonly hitIds: ReadonlySet<number>;
   readonly brokenIds: ReadonlySet<number>;
   readonly passedCount: number;
+  readonly collected: ReadonlySet<number>;
+  readonly eggs: number;
+  readonly rocks: number;
 }
 
 /** Setengah lebar zona tabrakan di sumbu z. */
@@ -92,7 +107,8 @@ export function createGame(seed: number, stageLength?: number, dino: DinoId = 'b
   }
   const def = STAGES[stage];
   const length = stageLength ?? def.length;
-  return baseGame(seed, length, dino, stage, generateTrack(seed, length, def));
+  const obstacles = generateTrack(seed, length, def);
+  return { ...baseGame(seed, length, dino, stage, obstacles), eggs: generateEggs(seed, obstacles, length, def.eggCount) };
 }
 
 function baseGame(seed: number, length: number, dino: DinoId, stage: StageId, obstacles: Obstacle[]): GameState {
@@ -110,9 +126,12 @@ function baseGame(seed: number, length: number, dino: DinoId, stage: StageId, ob
     countdownT: 0,
     wave: 0,
     announcedWave: -1,
-    waveSnapshot: { wave: 0, distance: 0, meter: 0, hitIds: new Set(), brokenIds: new Set(), passedCount: 0 },
+    waveSnapshot: { wave: 0, distance: 0, meter: 0, hitIds: new Set(), brokenIds: new Set(), passedCount: 0, collected: new Set(), eggs: 0, rocks: 0 },
     chaserGap: null,
     tutorial: null,
+    eggs: [],
+    collected: new Set(),
+    runStats: { eggs: 0, rocks: 0, hits: 0 },
   };
 }
 
@@ -126,6 +145,8 @@ export function retryWave(s: GameState): GameState {
     hitIds: snap.hitIds,
     brokenIds: snap.brokenIds,
     passedCount: snap.passedCount,
+    collected: snap.collected,
+    runStats: { ...s.runStats, eggs: snap.eggs, rocks: snap.rocks },
     player: { ...createPlayer(s.player.dino), meter: snap.meter },
     wave: snap.wave,
     announcedWave: snap.wave - 1, // banner wave muncul lagi
@@ -306,6 +327,24 @@ export function stepGame(
     events.push({ type: 'waveFailed', wave: s.wave });
   }
 
+  // 4c. telur emas: lajur sama & |dz| < 0.8, tinggi berapa pun (ramah anak)
+  let collected = s.collected;
+  if (!failed) {
+    for (const e of s.eggs) {
+      if (e.z - distance >= HIT_RANGE) break;
+      if (e.lane !== player.lane || collected.has(e.id) || distance - e.z >= HIT_RANGE) continue;
+      collected = new Set(collected).add(e.id);
+      events.push({ type: 'egg', eggId: e.id });
+    }
+  }
+  let rocks = s.runStats.rocks;
+  let hits = s.runStats.hits;
+  for (const e of events) {
+    if (e.type === 'break' && s.obstacles.find((o) => o.id === e.obstacleId)?.kind === 'rock') rocks++;
+    else if (e.type === 'hit' || e.type === 'caught') hits++;
+  }
+  const runStats: RunStats = { eggs: s.runStats.eggs + (collected.size - s.collected.size), rocks, hits };
+
   // 5. lewat bersih = +meter (sekali per rintangan)
   let passedCount = s.passedCount;
   while (passedCount < s.obstacles.length && s.obstacles[passedCount].z < distance - HIT_RANGE) {
@@ -323,7 +362,17 @@ export function stepGame(
     announcedWave = nowWave;
     events.push({ type: 'waveStart', wave });
     if (wave === 2 && s.chaserGap === null) chaserGap = CHASER.startGap;
-    waveSnapshot = { wave, distance: waveBounds(s.stageLength, wave).start, meter: player.meter, hitIds, brokenIds, passedCount };
+    waveSnapshot = {
+      wave,
+      distance: waveBounds(s.stageLength, wave).start,
+      meter: player.meter,
+      hitIds,
+      brokenIds,
+      passedCount,
+      collected,
+      eggs: runStats.eggs,
+      rocks: runStats.rocks,
+    };
   }
 
   if (status === 'running' && distance >= s.stageLength && (!tut || tut.done)) {
@@ -346,6 +395,8 @@ export function stepGame(
       waveSnapshot,
       chaserGap,
       tutorial: tut,
+      collected,
+      runStats,
     },
     events,
   };
