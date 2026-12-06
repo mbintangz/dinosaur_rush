@@ -29,7 +29,8 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Kirim status.json ke Firebase
         env:
-          FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL }}
+          # URL publik (boleh di kode); variable/secret repo menang kalau diisi.
+          FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL || secrets.FIREBASE_DB_URL || 'https://virtual-office-af0ea-default-rtdb.asia-southeast1.firebasedatabase.app' }}
           FIREBASE_DB_SECRET: ${{ secrets.FIREBASE_DB_SECRET }}
         run: |
           if [ -z "${FIREBASE_DB_URL:-}" ] || [ -z "${FIREBASE_DB_SECRET:-}" ]; then
