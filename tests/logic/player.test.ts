@@ -17,9 +17,9 @@ test('left/right clamp at edges', () => {
 
 test('jump arcs and lands after jumpDuration', () => {
   let p = applyCommand(createPlayer(), 'jump');
-  p = updatePlayer(p, 0.3);
+  p = updatePlayer(p, 0.375);
   expect(playerHeight(p)).toBeCloseTo(1.6, 1);
-  p = updatePlayer(p, 0.31);
+  p = updatePlayer(p, 0.38);
   expect(playerHeight(p)).toBe(0);
   expect(p.jumpT).toBeNull();
 });
@@ -41,7 +41,9 @@ test('lane change allowed mid-jump keeps arc', () => {
 test('duck lasts duckDuration; duck while airborne cancels jump (fast-fall)', () => {
   let p = applyCommand(createPlayer(), 'duck');
   expect(isDucking(p)).toBe(true);
-  p = updatePlayer(p, 0.61);
+  p = updatePlayer(p, 0.79);
+  expect(isDucking(p)).toBe(true);
+  p = updatePlayer(p, 0.02);
   expect(isDucking(p)).toBe(false);
   p = applyCommand(updatePlayer(applyCommand(createPlayer(), 'jump'), 0.2), 'duck');
   expect(p.jumpT).toBeNull();
