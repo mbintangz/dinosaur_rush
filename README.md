@@ -16,9 +16,9 @@ Main satu tangan di HP, satu stage 1,5 sampai 3 menit, cocok buat anak 5 tahun s
 | Yang mau ikut ngoding | [Panduan kontribusi](CONTRIBUTING.md) |
 | Yang mau mantau tim | [Panduan virtual office](docs/VIRTUAL-OFFICE.md) |
 | Yang mau tau arah game-nya | [Dokumen desain v1](docs/superpowers/specs/2026-12-06-dinosaur-rush-design.md) |
-| Yang mau tau detail sprint | Rencana [S1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [S2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) · [S3](docs/superpowers/plans/2026-12-06-sprint3-waves-danger.md) · [S4](docs/superpowers/plans/2026-12-06-sprint4-stages-tutorial.md) · [S5](docs/superpowers/plans/2026-12-06-sprint5-missions-progress.md) · [S6](docs/superpowers/plans/2026-12-06-sprint6-assets-audio-perf.md) |
+| Yang mau tau detail sprint | Rencana [S1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [S2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) · [S3](docs/superpowers/plans/2026-12-06-sprint3-waves-danger.md) · [S4](docs/superpowers/plans/2026-12-06-sprint4-stages-tutorial.md) · [S5](docs/superpowers/plans/2026-12-06-sprint5-missions-progress.md) · [S6](docs/superpowers/plans/2026-12-06-sprint6-assets-audio-perf.md) · [S7](docs/superpowers/plans/2026-12-06-sprint7-polish.md) |
 
-## Status sekarang: v1 Phase 1 lengkap (Sprint 1–6 ✅)
+## Status sekarang: v1 Phase 1 lengkap (Sprint 1–6 ✅) + polish Sprint 7
 
 Yang **sudah bisa dimainkan** di link di atas (detail lengkapnya di [panduan cara main](docs/CARA-MAIN.md)):
 
@@ -30,6 +30,8 @@ Yang **sudah bisa dimainkan** di link di atas (detail lengkapnya di [panduan car
 | S4 | Peta stage, **tutorial 6 langkah** (nggak bisa kalah, dino nunggu sampai input benar), 3 stage bertema: Sungai & Padang Hijau (90 dtk), Danau Lumpur & Gurun (135 dtk), Rawa & Hutan (180 dtk), dino rekomendasi per stage | ✅ |
 | S5 | Telur emas, 5 misi per stage (15 bintang), buka dino & stage pakai bintang, layar hasil, progres disimpan otomatis di HP (localStorage) | ✅ |
 | S6 | Model 3D original (glTF di `public/assets/`), musik & efek suara original (disintesis Web Audio), tombol Musik/Suara, bisa dipasang ke layar utama (web manifest), kualitas grafis otomatis, budget ukuran JS | ✅ |
+| S7 | Polish: geser pelan nggak lagi kebaca jurus spesial, layar **❓ Cara main** di peta & jeda, tombol **🎨 Grafis** (Auto/Tinggi/Rendah), **main offline** setelah sekali dibuka (service worker, `/office/` nggak di-cache) + toast "Versi baru siap" | ✅ |
+| S7 | Model dino lebih detail (≤ 4.5k segitiga) | 🚧 |
 
 Nanti dibungkus jadi app Android, iOS, dan PC (Phase 2).
 
@@ -45,6 +47,8 @@ npm run dev          # buka link yang muncul, mis. http://localhost:5173
 ```
 
 Mau dites di HP lewat Wi-Fi yang sama: `npm run dev -- --host`, lalu buka alamat "Network" yang muncul dari Chrome HP.
+
+Service worker (main offline) **cuma aktif di build produksi**, jadi `npm run dev` selalu ngambil file terbaru. Mau ngetes offline/toast "Versi baru siap": `npm run build && npm run preview`, lalu matiin jaringan di DevTools.
 
 | Perintah | Fungsi |
 |---|---|
@@ -90,14 +94,15 @@ src/
             stages, tutorial, missions, progress (save), game
   input/    sentuhan & keyboard -> Command ('left' | 'right' | 'jump' | 'duck' | 'ba' | 'sa')
   render/   Three.js: scene, dino, rintangan, tema per stage, telur, efek & bahaya
-  ui/       HUD, peta stage, pilih dino, prompt tutorial, daftar misi, layar hasil
+  ui/       HUD, peta stage, pilih dino, prompt tutorial, daftar misi, layar hasil, layar Cara main
+  sw/       template service worker (main offline); daftar file disuntik pas build oleh tools/precache-plugin.ts
   audio/    musik & efek suara original, disintesis Web Audio dari data not (nggak ada file audio)
   main.ts   game loop (substep, auto-pause, event -> getar/overlay)
 office/     halaman virtual office (/office/), terpisah dari kode game
 scripts/    office-status.sh buat agent update status
 public/     assets/*.glb (model 3D), icons/, manifest.webmanifest (pasang ke layar utama)
 tests/      unit test (logic, gesture, audio, render, office)
-e2e/        smoke test Playwright di emulasi Pixel 7
+e2e/        Playwright di emulasi Pixel 7: smoke + main offline
 docs/       desain, rencana sprint, panduan
 ```
 
