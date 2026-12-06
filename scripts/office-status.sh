@@ -55,6 +55,13 @@ for attempt in 1 2 3 4; do
   git commit -q -m "status: $ROLE $STATE${TASK:+ - $TASK}"
   if git push -q "$REMOTE" "HEAD:$BRANCH" 2>/dev/null; then
     echo "OK: $ROLE -> $STATE${TASK:+ ($TASK)}"
+    # Jalur cepat opsional ke Firebase (≤ 3 dtk). Gagal = diam aja, relay Action yang nyusul.
+    # Secret cuma dari env, nggak pernah dicetak.
+    if [ -n "${DR_RT_URL:-}" ] && [ -n "${DR_RT_SECRET:-}" ]; then
+      BODY="$(node -e 'const d=JSON.parse(require("fs").readFileSync("status.json","utf8"));process.stdout.write(JSON.stringify(d.agents[process.argv[1]]))' "$ROLE" 2>/dev/null || true)"
+      [ -n "$BODY" ] && curl -m 3 -sS -o /dev/null -X PUT --data-binary "$BODY" \
+        "${DR_RT_URL%/}/office/status/agents/$ROLE.json?auth=$DR_RT_SECRET" >/dev/null 2>&1 || true
+    fi
     exit 0
   fi
   echo "Push ditolak (ada update lain barusan), coba lagi ($attempt)..." >&2

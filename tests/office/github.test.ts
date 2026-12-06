@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { ciFromCheckRuns, createPoller, type PollMeta } from '../../office/src/data/github';
+import { expect, test, vi } from 'vitest';
+import { ciFromCheckRuns, createPoller, startPolling, type PollMeta } from '../../office/src/data/github';
 import type { OfficeView } from '../../office/src/data/types';
 
 type Handler = (url: string, init?: RequestInit) => Response;
@@ -46,7 +46,7 @@ test('first tick builds a full view', async () => {
   expect(v.openPrs).toBe(2);
   expect(v.ci).toBe('success');
   expect(v.sprintProgress).toEqual({ done: 1, total: 2 });
-  expect(poller.nextDelayMs()).toBe(60_000);
+  expect(poller.nextDelayMs()).toBe(5_000);
 });
 
 test('raw files bust the CDN cache; API is only polled every 5 min', async () => {
@@ -71,7 +71,7 @@ test('sends If-None-Match and reuses body on 304', async () => {
   expect(views[1].v.ci).toBe('success');
 });
 
-test('rate limit -> delayed view keeps last data, next delay 300000; recovers to 60000', async () => {
+test('API rate limit -> delayed view keeps last data, status still polled every 5 s', async () => {
   let limited = false;
   const { poller, views } = setup((url, init) => {
     if (limited && url.includes('api.github.com'))
@@ -83,11 +83,11 @@ test('rate limit -> delayed view keeps last data, next delay 300000; recovers to
   await poller.tick(later(300_000));
   expect(views[1].meta.delayed).toBe(true);
   expect(views[1].v.openPrs).toBe(2);
-  expect(poller.nextDelayMs()).toBe(300_000);
+  expect(poller.nextDelayMs()).toBe(5_000);
   limited = false;
   await poller.tick(later(900_000));
   expect(views[2].meta.delayed).toBe(false);
-  expect(poller.nextDelayMs()).toBe(60_000);
+  expect(poller.nextDelayMs()).toBe(5_000);
 });
 
 test('low remaining quota pauses API until reset', async () => {
@@ -137,4 +137,69 @@ test('ci from check runs', () => {
   expect(ciFromCheckRuns(null)).toBe('unknown');
   expect(ciFromCheckRuns({ check_runs: [{ status: 'completed', conclusion: 'success' }, { status: 'in_progress', conclusion: null }] })).toBe('pending');
   expect(ciFromCheckRuns({ check_runs: [{ status: 'completed', conclusion: 'failure' }, { status: 'in_progress' }] })).toBe('failure');
+});
+
+function loopEnv() {
+  let hidden = false;
+  const listeners: (() => void)[] = [];
+  return {
+    env: {
+      isHidden: () => hidden,
+      onVisibility: (cb: () => void) => listeners.push(cb),
+      setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+      clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
+    },
+    setHidden(h: boolean) {
+      hidden = h;
+      for (const l of listeners) l();
+    },
+  };
+}
+
+test('status polled every 5s while visible, API every 300s', async () => {
+  vi.useFakeTimers({ now: t0 });
+  try {
+    const { poller, calls } = setup(happy);
+    const { env } = loopEnv();
+    startPolling(poller, env);
+    await vi.advanceTimersByTimeAsync(0);
+    const api0 = calls.filter((c) => c.url.includes('api.github.com')).length;
+    const st0 = calls.filter((c) => c.url.includes('status.json')).length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls.filter((c) => c.url.includes('status.json')).length - st0).toBe(12);
+    expect(calls.filter((c) => c.url.includes('api.github.com')).length).toBe(api0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('hidden tab stops all polling; visible resumes immediately', async () => {
+  vi.useFakeTimers({ now: t0 });
+  try {
+    const { poller, calls } = setup(happy);
+    const l = loopEnv();
+    startPolling(poller, l.env);
+    await vi.advanceTimersByTimeAsync(0);
+    l.setHidden(true);
+    const n = calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls.length).toBe(n);
+    l.setHidden(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.filter((c) => c.url.includes('status.json')).length).toBeGreaterThan(calls.slice(0, n).filter((c) => c.url.includes('status.json')).length);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('raw failure backs off to 30 s; external realtime status skips raw status fetch', async () => {
+  const bad = setup((url, init) => (url.includes('status.json') ? new Response('', { status: 500 }) : happy(url, init)));
+  await bad.poller.tick(t0);
+  expect(bad.poller.nextDelayMs()).toBe(30_000);
+  const { poller, calls, views } = setup(happy);
+  poller.setExternalStatus(JSON.stringify({ agents: { rukia: { state: 'review', task: 'x', since: '' } } }), t0);
+  expect(views[0].v.agents.rukia.state).toBe('review');
+  await poller.tick(t0);
+  expect(calls.some((c) => c.url.includes('status.json'))).toBe(false);
+  expect(views[1].v.agents.rukia.state).toBe('review');
 });
