@@ -16,12 +16,27 @@ const OLD_TUTORIAL_KEY = 'dr.tutorialDone';
 
 const MISSION_STAGES: readonly MissionStage[] = ['land', 'dirt', 'forest'];
 
+export type QualitySetting = 'auto' | 'high' | 'low';
+export type Tier = 'high' | 'mid' | 'low';
+
+export interface Settings {
+  readonly music: boolean;
+  readonly sfx: boolean;
+  readonly quality: QualitySetting;
+  /** Tier hasil ukur FPS (diingat kalau quality 'auto'). */
+  readonly tier?: Tier;
+}
+
+export const DEFAULT_SETTINGS: Settings = { music: true, sfx: true, quality: 'auto' };
+
 export interface SaveV1 {
   readonly version: 1;
   readonly stars: Readonly<Record<MissionStage, readonly boolean[]>>;
   readonly tutorialDone: boolean;
   readonly lastDino: DinoId;
   readonly bestEggs: Readonly<Record<MissionStage, number>>;
+  /** Opsional di file (Sprint 6, tanpa naik versi); selalu terisi setelah loadSave. */
+  readonly settings: Settings;
 }
 
 /** Keputusan Rukia: dino rekomendasi selalu kebuka sebelum stage-nya. */
@@ -36,7 +51,15 @@ export const freshSave = (): SaveV1 => ({
   tutorialDone: false,
   lastDino: 'bronto',
   bestEggs: { land: 0, dirt: 0, forest: 0 },
+  settings: DEFAULT_SETTINGS,
 });
+
+function parseSettings(x: unknown): Settings {
+  if (!isObj(x)) return DEFAULT_SETTINGS;
+  const quality: QualitySetting = x.quality === 'high' || x.quality === 'low' ? x.quality : 'auto';
+  const tier = x.tier === 'high' || x.tier === 'mid' || x.tier === 'low' ? x.tier : undefined;
+  return { music: x.music !== false, sfx: x.sfx !== false, quality, ...(tier ? { tier } : {}) };
+}
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -64,6 +87,7 @@ function parseSave(raw: string): SaveV1 | null {
     bestEggs,
     tutorialDone: data.tutorialDone === true,
     lastDino: isDinoId(data.lastDino) ? data.lastDino : 'bronto',
+    settings: parseSettings(data.settings),
   };
 }
 

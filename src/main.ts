@@ -19,6 +19,9 @@ import { createMissionList } from './ui/missionList';
 import { loadAssets } from './render/assets';
 import { DINO_FILE_IDS, dinoFile, EGG_FILE, OBSTACLE_KINDS, obstacleFile } from './render/assetContract';
 import type { ThemeId } from './render/themes';
+import { createAudio } from './audio/engine';
+import type { SfxId } from './audio/sfx';
+import { countdownValue } from './logic/game';
 
 // Param debug (khusus tes): ?len=100 stage pendek, ?seed=42 track tetap, ?fps=1 tampilkan FPS.
 const params = new URLSearchParams(location.search);
@@ -92,6 +95,48 @@ const input = createInput(canvas);
 // ?debug=1 -> window.drView buat QA (cek kebocoran GPU saat ganti tema)
 if (params.get('debug') === '1') (window as unknown as { drView: typeof view }).drView = view;
 
+// Audio: diam sampai gesture pertama (aturan browser), musik & suara bisa dimatikan; game tetap kebaca tanpa suara.
+const audio = createAudio(save.settings);
+const unlockAudio = () => void audio.unlock();
+window.addEventListener('pointerdown', unlockAudio, { capture: true });
+window.addEventListener('keydown', unlockAudio, { capture: true });
+document.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement | null)?.closest('button')) audio.sfx('button');
+});
+audio.playMusic('menu');
+
+function saveSettings(patch: Partial<SaveV1['settings']>) {
+  save = { ...save, settings: { ...save.settings, ...patch } };
+  writeSave(kv, save);
+}
+
+/** Tombol Musik / Suara (layar judul & jeda). */
+function soundToggles(): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'toggles';
+  const mk = (label: string, key: 'music' | 'sfx', apply: (on: boolean) => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toggle';
+    const paint = () => {
+      const on = save.settings[key];
+      b.textContent = `${on ? (key === 'music' ? '🎵' : '🔊') : '🔇'} ${label}`;
+      b.classList.toggle('off', !on);
+      b.setAttribute('aria-pressed', String(on));
+    };
+    b.addEventListener('click', () => {
+      const on = !save.settings[key];
+      saveSettings({ [key]: on });
+      apply(on);
+      paint();
+    });
+    paint();
+    return b;
+  };
+  row.append(mk('Musik', 'music', (on) => audio.setMusic(on)), mk('Suara', 'sfx', (on) => audio.setSfx(on)));
+  return row;
+}
+
 const newSeed = () => fixedSeed ?? Math.floor(Math.random() * 2 ** 31);
 let state: GameState = setPaused(createGame(newSeed(), debugLen, dino, stage), true);
 let started = false;
@@ -114,6 +159,9 @@ function startRun(withCountdown: boolean) {
   hud.hideOverlay();
   select.hide();
   started = true;
+  audio.setDanger(false);
+  audio.duck(false);
+  audio.playMusic(stage === 'tutorial' ? 'land' : STAGES[stage].theme);
 }
 
 function denseEggs(obs: readonly Obstacle[], length: number): Egg[] {
@@ -148,6 +196,10 @@ function pickStage() {
       } else pickDino(true);
     },
   });
+  selectRoot.append(soundToggles());
+  audio.setDanger(false);
+  audio.duck(false);
+  audio.playMusic('menu');
 }
 
 /** Layar pilih dino: dino rekomendasi stage dipilih duluan (pilihan tetap bebas). */
@@ -179,13 +231,19 @@ function pause() {
     const r = state.runStats;
     createMissionList(extra).render(state.stageId, { dino: state.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits }, save.stars[state.stageId]);
   }
-  hud.showOverlay({ title: 'Jeda', button: 'Lanjut', onPress: resume, extra });
+  const box = document.createElement('div');
+  box.className = 'pause-extra';
+  if (extra) box.append(extra);
+  box.append(soundToggles());
+  hud.showOverlay({ title: 'Jeda', button: 'Lanjut', onPress: resume, extra: box });
+  audio.duck(true);
 }
 
 function resume() {
   input.drain();
   state = setPaused(state, false); // -> hitung mundur 3-2-1
   hud.hideOverlay();
+  audio.duck(false);
 }
 
 view.setDino(dino);
@@ -196,7 +254,10 @@ else pickStage();
 window.addEventListener('resize', () => view.resize());
 
 // Auto-pause: tab disembunyikan, notifikasi ditarik / app lain di depan (blur), atau halaman ditinggal.
-document.addEventListener('visibilitychange', () => document.hidden && pause());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause();
+  audio.suspend(document.hidden);
+});
 window.addEventListener('blur', pause);
 window.addEventListener('pagehide', pause);
 window.addEventListener('keydown', (e) => {
@@ -206,10 +267,18 @@ window.addEventListener('keydown', (e) => {
 });
 
 let last = performance.now();
+let lastCountdown: number | null = null;
 let fpsFrames = 0;
 let fpsTime = 0;
 
+const BA_SFX: Record<DinoId, SfxId> = { bronto: 'ba_dash', trex: 'ba_headbutt', stego: 'ba_dash' };
+const SA_SFX: Record<DinoId, SfxId> = { bronto: 'sa_roll', trex: 'sa_bite', stego: 'sa_spin' };
+const EVENT_SFX: Partial<Record<GameEvent['type'], SfxId>> = { hit: 'hit', break: 'break', egg: 'egg', caught: 'caught', waveStart: 'wave_start' };
+
 function handle(e: GameEvent) {
+  const fx = e.type === 'baStart' ? BA_SFX[state.player.dino] : e.type === 'saStart' ? SA_SFX[state.player.dino] : EVENT_SFX[e.type];
+  if (fx && !(e.type === 'waveStart' && e.wave === 0 && !retried)) audio.sfx(fx);
+  if (e.type === 'waveStart') audio.setDanger(e.wave === 2);
   if (e.type === 'hit') {
     view.hit();
     navigator.vibrate?.(80);
@@ -238,6 +307,7 @@ function handle(e: GameEvent) {
       button: 'Ulangi wave',
       onPress: () => {
         state = retryWave(state);
+        audio.setDanger(state.wave === 2);
         retried = true;
         view.resetTo(state);
         input.drain();
@@ -293,6 +363,8 @@ function finishStage(st: MissionStage) {
   const out = applyResult(save, st, res, r.eggs);
   save = out.save;
   writeSave(kv, save);
+  out.newStars.forEach((_, k) => setTimeout(() => audio.sfx('star'), (0.4 + k * 0.3) * 1000));
+  audio.setDanger(false);
   results.show({
     stage: st,
     results: res,
@@ -313,6 +385,11 @@ function frame(now: number) {
 
   let commands = input.drain();
   if (state.status !== 'running') commands = [];
+  for (const c of commands) if (c === 'left' || c === 'right') audio.sfx('lane');
+  else if (c === 'jump' || c === 'duck') audio.sfx(c);
+  const cd = countdownValue(state);
+  if (cd !== lastCountdown && cd !== null) audio.sfx('countdown_tick');
+  lastCountdown = cd;
   let remaining = frameDt;
   for (let i = 0; i < CONFIG.maxSubsteps && remaining > 1e-6; i++) {
     const dt = Math.min(remaining, CONFIG.maxDt);
