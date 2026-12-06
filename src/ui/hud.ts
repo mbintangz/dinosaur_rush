@@ -5,7 +5,7 @@ import { countdownValue, progress, type GameState } from '../logic/game';
 export interface Hud {
   update(s: GameState): void;
   setFps(fps: number | null): void;
-  showOverlay(opts: { title: string; subtitle?: string; button: string; onPress: () => void; alt?: { label: string; onPress: () => void } }): void;
+  showOverlay(opts: { title: string; subtitle?: string; button: string; onPress: () => void; alt?: OverlayButton | readonly OverlayButton[] }): void;
   hideOverlay(): void;
   /** Meter goyang: SA ditolak karena belum penuh. */
   denied(): void;
@@ -13,6 +13,11 @@ export interface Hud {
   banner(text: string, danger?: boolean): void;
   /** Vinyet merah di pinggir layar: intensitas 0..1, kedip per detik. */
   setVignette(intensity: number, pulseHz: number): void;
+}
+
+export interface OverlayButton {
+  readonly label: string;
+  readonly onPress: () => void;
 }
 
 export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HTMLElement, onPause: () => void): Hud {
@@ -127,12 +132,18 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       b.textContent = button;
       b.addEventListener('click', onPress, { once: true });
       overlay.append(b);
-      if (alt) {
-        const a = document.createElement('button');
-        a.className = 'alt';
-        a.textContent = alt.label;
-        a.addEventListener('click', alt.onPress, { once: true });
-        overlay.append(a);
+      const alts = alt === undefined ? [] : Array.isArray(alt) ? alt : [alt as OverlayButton];
+      if (alts.length) {
+        const row = document.createElement('div');
+        row.className = 'alts';
+        for (const x of alts) {
+          const a = document.createElement('button');
+          a.className = 'alt';
+          a.textContent = x.label;
+          a.addEventListener('click', x.onPress, { once: true });
+          row.append(a);
+        }
+        overlay.append(row);
       }
       overlay.classList.add('show');
     },
