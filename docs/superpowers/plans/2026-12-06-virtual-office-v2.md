@@ -22,6 +22,7 @@
 4. **Same 10-min block, two page loads** — same picks. Test in Task 1.
 6. **Tapping during a pan or on overlapping agents** — pan never greets; nearest agent greets. Check in Task 4.
 5. **Agent far from desk on interrupt** — poof-teleport after 3 s, never longer. Check in Task 3.
+7. **Tap on Aizen through the glass wall** — glass ignored by raycast, Aizen greets. Check in Task 3b.
 
 ---
 
@@ -49,6 +50,14 @@ test('tidur only at night or after 60 min idle', () => {});
 ### Task 3: Activity spots, props, animations, wiring
 **Files:** Modify `office/src/scene/office.ts` (spots: game corner with beanbag + TV, coffee machine, pantry table, bookshelf, window; waypoint graph), create `office/src/scene/activities.ts` (pooled props: cup, noodle bowl + steam, handheld console, book; per-activity transform animations; speech bubbles; poof FX), modify `office/src/main.ts` (replan every 1 s with `planAgents`), `office/src/ui/panels.ts` (idle label "💤 Idle · ☕ ngopi").
 - [ ] Implement → `npm run lint && npm test && npm run build` PASS → Playwright with mocked `status.json` (all idle, then flip 2 to kerja, night toggle) → screenshots of each activity and the return-to-desk → commit `feat(office): idle activities and props` → push, PR to `development`.
+
+### Task 3b: Desk layout per role (glass office, monitors, props)
+**Files:** Modify `office/src/scene/office.ts` (desk layout + glass room + waypoints for Aizen's door), create `office/src/scene/deskProps.ts`; Test `tests/office/layout.test.ts`.
+**Interfaces:** `export const DESK_PROPS: Record<RoleId, { monitors: 1 | 2 | 3; extras: readonly DeskExtra[] }>` with `type DeskExtra = 'papers' | 'magnifier' | 'deviceRack' | 'serverRack' | 'rgbKeyboard' | 'sprintBoard' | 'bossChair'` (pure data in `office/src/data/layout.ts`); `buildDeskProps(parent, role, rnd): { screens: THREE.Mesh[]; leds?: THREE.Mesh[] }`; `setServerLeds(state: AgentState, ciFailed: boolean): void`.
+Values exactly per spec table "Tata letak meja per role" (rukia 3, ichigo 2, others 1; aizen in glass room).
+- [ ] **Step 1: Failing tests** — `test('monitor counts per spec', () => expect(Object.fromEntries(ROLES.map(r => [r, DESK_PROPS[r].monitors]))).toEqual({ aizen: 1, rukia: 3, ichigo: 2, urahara: 1, ulqiorra: 1, inoue: 1 }))`; `test('extras per spec', …)` (inoue has papers, urahara magnifier+deviceRack, ulqiorra serverRack, aizen sprintBoard+bossChair).
+- [ ] **Step 2:** FAIL → **Step 3:** implement (glass: `MeshStandardMaterial` transparent opacity 0.25, depthWrite false, excluded from tap raycast; papers seeded) → **Step 4:** PASS + `npm run lint && npm run build`.
+- [ ] **Step 5:** Playwright screenshots `?demo=1` day + night, default view + each panel view; check Aizen visible through glass, 9 screens total, tap on Aizen through glass greets → commit `feat(office): per-role desks and glass office`.
 
 ### Task 4: Tap/click → wave + greeting
 **Files:** Create `office/src/data/greetings.ts` (pure), `office/src/scene/interact.ts`; modify `office/src/scene/chibi.ts` (`wave(): void` animation), `office/src/main.ts`; Test `tests/office/greetings.test.ts`.
