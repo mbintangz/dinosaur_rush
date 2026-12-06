@@ -13,5 +13,24 @@ Dites lewat link di Chrome Android, nanti dibungkus ke Android/iOS/PC.
 - **Deploy** (`.github/workflows/deploy-pages.yml`): setiap push ke `development` di-deploy ke GitHub Pages
   supaya bisa langsung dites dari HP. Kalau ada script `build`, folder `dist/` yang dipublish; kalau tidak, isi repo apa adanya.
 
+## Main lokal (developer)
+```bash
+npm ci
+npm run dev      # buka link yang muncul
+npm test         # unit test logic
+npm run lint && npm run build
+```
+Param debug di URL: `?len=100` (stage pendek), `?seed=42` (track tetap), `?fps=1` (tampilkan FPS).
+
+## Kontrol
+- HP: geser kiri/kanan pindah jalur, geser atas lompat, geser bawah nunduk (tap/tahan disiapkan untuk serangan di Sprint 2).
+- PC: panah / WASD, Spasi & Shift disiapkan untuk serangan.
+
+## Struktur
+- `src/logic/`: aturan game murni (tanpa Three.js/DOM), semua dites di `tests/logic/`.
+- `src/input/`: sentuhan & keyboard jadi `Command`.
+- `src/render/`: Three.js, cuma membaca state.
+- `src/ui/`: HUD & overlay.
+
 ## Status
-Sprint 0: setup repo. Tech stack game (Three.js / Babylon.js) ditentukan oleh Solution Architect.
+Sprint 1: lari inti (Bronto placeholder, 3 jalur, lompat/nunduk, 3 nyawa, finish).
