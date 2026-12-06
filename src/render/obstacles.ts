@@ -55,7 +55,30 @@ function buildVineArch(): THREE.Object3D {
   return g;
 }
 
+/** Tumpukan 3 batu bulat abu-cokelat dengan retakan: tanda "bisa dipecahin". */
+function buildRockPile(): THREE.Object3D {
+  const g = new THREE.Group();
+  const stone = toon(0x9c8b78);
+  const crack = toon(0x4a3f35);
+  for (const [x, y, z, r] of [
+    [-0.35, 0.38, 0, 0.42],
+    [0.38, 0.34, 0.08, 0.38],
+    [0.02, 0.85, -0.02, 0.36],
+  ]) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), stone);
+    m.position.set(x, y, z);
+    m.scale.y = 0.85;
+    g.add(m);
+    const c = new THREE.Mesh(new THREE.BoxGeometry(r * 0.9, 0.04, 0.04), crack);
+    c.position.set(x, y + 0.05, z + r * 0.9);
+    c.rotation.z = 0.6;
+    g.add(c);
+  }
+  return g;
+}
+
 const BUILDERS: Record<ObstacleKind, () => THREE.Object3D> = {
+  rock: buildRockPile,
   block: buildBoulder,
   low: buildLog,
   high: buildVineArch,
@@ -63,7 +86,7 @@ const BUILDERS: Record<ObstacleKind, () => THREE.Object3D> = {
 
 /** Pool mesh per jenis: cuma rintangan di dekat dino yang dirender. */
 export function createObstacleView(scene: THREE.Scene) {
-  const pools: Record<ObstacleKind, THREE.Object3D[]> = { block: [], low: [], high: [] };
+  const pools: Record<ObstacleKind, THREE.Object3D[]> = { block: [], low: [], high: [], rock: [] };
 
   const get = (kind: ObstacleKind, i: number) => {
     const pool = pools[kind];
@@ -77,7 +100,7 @@ export function createObstacleView(scene: THREE.Scene) {
 
   return {
     sync(obstacles: readonly Obstacle[], distance: number) {
-      const used: Record<ObstacleKind, number> = { block: 0, low: 0, high: 0 };
+      const used: Record<ObstacleKind, number> = { block: 0, low: 0, high: 0, rock: 0 };
       for (const o of obstacles) {
         const rel = o.z - distance;
         if (rel < -BEHIND) continue;
