@@ -13,8 +13,8 @@ Bisa di HP dan PC. Mau lihat contoh tampilan tanpa data asli? Tambahin `?demo=1`
 
 | Bagian | Artinya |
 |---|---|
-| 🟢 **Live · jam** | Data terakhir berhasil diambil jam segitu. 🟠 **data tertunda** = gagal ngambil, dicoba lagi otomatis |
-| 🟢 **Realtime** / 🟡 **GitHub (bisa telat 5 mnt)** | Sumber status. Realtime = langsung dari database (beberapa detik). GitHub = cadangan, bisa telat sampai 5 menit (lihat bagian 6) |
+| **Update · jam** | Data terakhir berhasil diambil jam segitu. Titiknya 🟢 kalau realtime (atau demo), 🟡 kalau lagi pakai cadangan GitHub. 🟠 **data tertunda** = gagal ngambil, dicoba lagi otomatis |
+| 🟢 **Realtime** / 🟡 **GitHub (bisa telat 5 mnt)** / 🧪 **Demo** | Sumber status. Demo = data contoh dari `?demo=1`. Realtime = langsung dari database (beberapa detik). GitHub = cadangan, bisa telat sampai 5 menit (lihat bagian 6) |
 | 🖼️ **Ganti avatar** | Pasang gambar avatar sendiri (bagian 4) |
 | **Jam WIB** | Jam sekarang |
 | **Auto / Siang / Malam** | Tema. Auto = siang jam 06.00–17.59 WIB, malam di luar itu. Pilihanmu diingat di browser |
@@ -86,22 +86,29 @@ Area tap-nya sengaja dibikin lebih besar dari badannya biar gampang kena di HP. 
 
 ## 5. Ganti avatar 🖼️
 
-<img src="img/vo-03-ganti-avatar.jpg" alt="Panel Ganti avatar: 6 slot dengan tombol Pilih gambar dan Hapus, Reset semua, Tutup" width="560">
+<img src="img/vo-03-ganti-avatar.jpg" alt="Panel Ganti avatar: tombol Impor banyak, 6 slot dengan Pilih gambar dan Hapus, Reset semua, Tutup" width="560">
 
-Mau avatar sesuai selera sendiri? Tekan **🖼️ Ganti avatar**:
-1. Tiap agent punya slot. Tekan **Pilih gambar**, pilih file dari HP/PC.
-2. Gambarnya langsung kepasang di ruangan dan jadi foto kecil di panel Tim.
-3. **Hapus** = balik ke avatar chibi bawaan. **Reset semua** = hapus semua gambar.
+Mau avatar sesuai selera sendiri? Tekan **🖼️ Ganti avatar**.
+
+**Cara cepat: Impor banyak (semua sekaligus)**
+1. Tekan **📥 Impor banyak**, lalu pilih beberapa gambar sekaligus (maks 6, satu per agent).
+2. Muncul daftar **"Cek dulu sebelum disimpan"**. Tiap gambar punya pratinjau dan pilihan **buat siapa**. Kalau nama file-nya ngandung nama agent (misal `rukia.png`), langsung kepilih otomatis. Sisanya diisi berurutan, tinggal kamu ganti kalau salah.
+3. Centang **Hapus latar** udah nyala otomatis kalau latarnya polos (misal putih). Matiin kalau hasilnya kepotong aneh.
+4. Tekan **Simpan semua**, atau **Batal** kalau nggak jadi. Kalau ada 2 gambar buat orang yang sama, yang terakhir yang dipakai.
+
+**Per agent**: di slot tiap agent tekan **Pilih gambar** / **Ganti**. **Hapus** = balik ke avatar chibi bawaan. **Reset semua** = hapus semua gambar.
+
+Gambarnya langsung kepasang di ruangan dan jadi foto kecil di panel Tim.
 
 Penting:
-- Gambar **cuma disimpan di browser itu** (IndexedDB). Nggak di-upload ke mana pun, nggak masuk repo, nggak kelihatan orang lain. Buka di HP/browser lain = avatar bawaan lagi.
+- Gambar **cuma disimpan di browser itu** (IndexedDB). Hapus latar dan potongnya juga dikerjain di HP/PC-mu sendiri, nggak ada yang di-upload ke mana pun, nggak masuk repo, nggak kelihatan orang lain. Buka di HP/browser lain = avatar bawaan lagi.
 - Kalau data situs dihapus atau buka di mode Samaran, gambarnya hilang (dan di mode Samaran memang nggak bisa nyimpen).
-- Format **PNG, JPG, atau WebP**, maks **2 MB**. Gambar otomatis diperkecil ke maks 512 px.
+- Format **PNG, JPG, atau WebP**, maks **8 MB**. Gambar otomatis dipotong rapat ke badan karakternya dan diperkecil ke maks 512 px, jadi tinggi semua avatar seragam.
 
 Tips biar bagus:
-- Pakai **PNG atau WebP berlatar transparan**, potong pas di badan karakternya. Latar kotak putih bakal kelihatan kayak stiker.
-- Gambar **badan penuh, berdiri tegak**, posisi agak tegak lurus, lebih enak dilihat daripada cuma wajah.
-- Rasio tegak (lebih tinggi daripada lebar) paling pas.
+- Paling bagus: **PNG/WebP yang udah transparan**. Kalau nggak punya, gambar dengan **latar putih polos** juga oke, latarnya dihapus otomatis. Latar ramai (foto, gradasi) nggak bisa dihapus otomatis.
+- Gambar **badan penuh, berdiri tegak** lebih enak dilihat daripada cuma wajah. Rasio tegak (lebih tinggi daripada lebar) paling pas.
+- Kasih nama file sesuai agent (`aizen.png`, `ichigo.png`, dst.) biar Impor banyak langsung masangin ke orang yang benar.
 - Gambar statis tetap kelihatan hidup: jalan, duduk, melambai, dan aktivitas idle dianimasikan dengan goyang/lompat kecil.
 
 ## 6. Dari mana datanya
@@ -118,7 +125,7 @@ agent  ──scripts/office-status.sh──►  status.json di branch office-sta
 
 - **Status agent**: dari `status.json` di branch `office-status`.
   - **Realtime (utama)**: halaman langganan ke Firebase Realtime Database. Status berubah dalam hitungan detik.
-  - **GitHub (cadangan)**: kalau Firebase error 3× dalam 30 detik, halaman otomatis pindah ke GitHub, baca `status.json` tiap 5 detik. Tapi CDN GitHub nge-cache sampai 5 menit, jadi bisa telat.
+  - **GitHub (cadangan)**: kalau Firebase error 3× dalam 30 detik, halaman otomatis pindah ke GitHub, baca `status.json` tiap 30 detik (60 detik kalau lagi gagal). CDN GitHub nge-cache sampai 5 menit, jadi bisa telat.
   - Paksa mode GitHub: tambahin `?rt=0` di link.
 - **Progres sprint**: file plan sprint aktif, tiap 60 detik.
 - **PR open, CI, jurnal**: GitHub API publik tanpa login, tiap 5 menit (batasnya 60 request/jam per IP). Kena limit = badge 🟠 data tertunda.

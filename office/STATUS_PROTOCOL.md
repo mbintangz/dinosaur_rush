@@ -2,7 +2,7 @@
 
 Halaman: https://mbintangz.github.io/dinosaur_rush/office/ (tambah `?demo=1` buat lihat contoh tampilan).
 
-Status tiap agent disimpan di `status.json` pada branch **`office-status`** (branch khusus, nggak memicu deploy dan nggak ngotorin `development`). Halaman office dapat perubahannya lewat Firebase realtime (beberapa detik), atau kalau realtime mati, baca file ini dari GitHub tiap 5 detik (bisa telat ≤ 5 menit karena cache CDN). Panduan lengkap buat pembaca dashboard ada di [docs/VIRTUAL-OFFICE.md](../docs/VIRTUAL-OFFICE.md).
+Status tiap agent disimpan di `status.json` pada branch **`office-status`** (branch khusus, nggak memicu deploy dan nggak ngotorin `development`). Halaman office dapat perubahannya lewat Firebase realtime (beberapa detik), atau kalau realtime mati, baca file ini dari GitHub tiap 30 detik (bisa telat ≤ 5 menit karena cache CDN). Panduan lengkap buat pembaca dashboard ada di [docs/VIRTUAL-OFFICE.md](../docs/VIRTUAL-OFFICE.md).
 
 ## Cara update
 ```bash
@@ -38,7 +38,7 @@ OFFICE_PLAN=docs/superpowers/plans/<plan-sprint-baru>.md scripts/office-status.s
 ```
 
 ## Batas data
-- Status: realtime dari Firebase (≈ beberapa detik lewat jalur cepat, ≈15–40 dtk lewat relay). Cadangan: raw.githubusercontent.com tiap 5 dtk, tapi CDN-nya nge-cache sampai 5 menit.
+- Status: realtime dari Firebase (≈ beberapa detik lewat jalur cepat, ≈15–40 dtk lewat relay). Cadangan: raw.githubusercontent.com tiap 30 dtk, tapi CDN-nya nge-cache sampai 5 menit.
 - Progress sprint: file plan aktif tiap 60 dtk.
 - PR open, CI, dan jurnal GitHub: dari GitHub API publik tanpa token yang limitnya 60 request/jam per IP, jadi cuma diambil tiap 5 menit. Kalau kena limit, muncul badge "data tertunda" dan refresh mundur ke 5 menit.
 
