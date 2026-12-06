@@ -16,6 +16,9 @@ import { evaluateRun, type MissionStage } from './logic/missions';
 import type { Egg, Obstacle } from './logic/track';
 import { createResults } from './ui/results';
 import { createMissionList } from './ui/missionList';
+import { loadAssets } from './render/assets';
+import { DINO_FILE_IDS, dinoFile, EGG_FILE, OBSTACLE_KINDS, obstacleFile } from './render/assetContract';
+import type { ThemeId } from './render/themes';
 
 // Param debug (khusus tes): ?len=100 stage pendek, ?seed=42 track tetap, ?fps=1 tampilkan FPS.
 const params = new URLSearchParams(location.search);
@@ -121,6 +124,12 @@ function denseEggs(obs: readonly Obstacle[], length: number): Egg[] {
   return eggs;
 }
 
+/** Aset glTF dimuat di belakang layar (nggak pernah nahan game); begitu siap, model kode diganti. */
+function loadInBackground(files: string[]) {
+  void loadAssets(files).then(() => view.assetsReady());
+}
+const themeFiles = (t: ThemeId) => OBSTACLE_KINDS.map((k) => obstacleFile(t, k));
+
 /** Layar pilih stage (layar pertama). Tutorial langsung main; stage lain lewat pilih dino. */
 function pickStage() {
   hud.hideOverlay();
@@ -130,7 +139,9 @@ function pickStage() {
     save,
     onPick: (id) => {
       stage = id;
-      view.setTheme(id === 'tutorial' ? 'land' : STAGES[id].theme);
+      const th = id === 'tutorial' ? 'land' : STAGES[id].theme;
+      view.setTheme(th);
+      loadInBackground(themeFiles(th));
       if (id === 'tutorial') {
         stageSelect.hide();
         startRun(true);
@@ -178,6 +189,7 @@ function resume() {
 }
 
 view.setDino(dino);
+loadInBackground([...DINO_FILE_IDS.map(dinoFile), EGG_FILE, ...themeFiles(debugStage && debugStage !== 'tutorial' ? STAGES[debugStage].theme : 'land')]);
 if (debugStage) startRun(false);
 else pickStage();
 

@@ -3,7 +3,10 @@ import { CONFIG } from '../logic/config';
 import type { GameState } from '../logic/game';
 import type { DinoId } from '../logic/dinos';
 import { activeAttack, isAirborne, isDucking, isStumbling, playerHeight, type Lane } from '../logic/player';
-import { createDino, type DinoView } from './dino';
+import { createDino, createGltfDino, toonify, type DinoView } from './dino';
+import { getAsset } from './assets';
+import { dinoFile, EGG_FILE, obstacleFile, OBSTACLE_KINDS } from './assetContract';
+import type { Skins } from './obstacles';
 import { createFx } from './fx';
 import { createDanger } from './danger';
 import { createDust } from './dust';
@@ -38,6 +41,27 @@ function stripeTexture(t: Theme['track']): THREE.CanvasTexture {
   tex.repeat.set(1, GROUND_LEN / STRIPE_PERIOD);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/** Dino dari aset glTF kalau ada & valid, kalau nggak model kode. */
+function makeDino(id: DinoId): DinoView {
+  const a = getAsset(dinoFile(id));
+  return a ? createGltfDino(a) : createDino(id);
+}
+
+/** Skin rintangan: glTF obs_<tema>_<jenis> kalau ada, kalau nggak builder kode tema itu. */
+function skinsFor(theme: Theme): Skins {
+  const out = { ...theme.skins };
+  for (const kind of OBSTACLE_KINDS) {
+    const a = getAsset(obstacleFile(theme.id, kind));
+    if (a)
+      out[kind] = () => {
+        const c = a.clone(true);
+        toonify(c);
+        return c;
+      };
+  }
+  return out;
 }
 
 function buildFinish(): THREE.Object3D {
@@ -78,7 +102,8 @@ export interface SceneView {
   breakAt(lane: Lane, z: number, distance: number): void;
   /** Telur keambil: kilau kecil di posisi telur. */
   eggAt(lane: Lane, z: number, distance: number): void;
-  setDino(id: DinoId): void;
+  /** force = bangun ulang (mis. aset glTF baru selesai dimuat). */
+  setDino(id: DinoId, force?: boolean): void;
   /** Goyang kamera (detik). */
   shake(secs: number): void;
   /** Mulai lari baru dari awal stage. */
@@ -86,9 +111,11 @@ export interface SceneView {
   /** Lanjut dari state hasil retry wave (posisi dino, efek bahaya langsung pas). */
   resetTo(s: GameState): void;
   /** Ganti tema stage (dekor & skin lama di-dispose). */
-  setTheme(id: ThemeId): void;
+  setTheme(id: ThemeId, force?: boolean): void;
   /** Buat debug/QA: jumlah geometry & texture di GPU. */
   memory(): { geometries: number; textures: number };
+  /** Aset glTF baru selesai dimuat: bangun ulang dino, skin & telur. */
+  assetsReady(): void;
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneView {
@@ -130,10 +157,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   scene.add(finish);
 
   let dinoId: DinoId = 'bronto';
-  let dino: DinoView = createDino(dinoId);
+  let dino: DinoView = makeDino(dinoId);
   scene.add(dino.group);
 
-  let obstacles = createObstacleView(scene, theme.skins);
+  let obstacles = createObstacleView(scene, skinsFor(theme));
   const fx = createFx(scene);
   const eggView = createEggView(scene);
   const danger = createDanger(scene, renderer, fog);
@@ -173,11 +200,11 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     eggAt(lane, z, distance) {
       fx.dust(CONFIG.laneX[lane], 0.6, -(z - distance));
     },
-    setDino(id) {
-      if (id === dinoId) return;
+    setDino(id, force = false) {
+      if (id === dinoId && !force) return;
       scene.remove(dino.group);
       dinoId = id;
-      dino = createDino(id);
+      dino = makeDino(id);
       scene.add(dino.group);
     },
     shake(secs) {
@@ -199,13 +226,13 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       fx.clear();
       danger.snap(st.wave === 2 ? 1 : 0);
     },
-    setTheme(id) {
-      if (id === theme.id) return;
+    setTheme(id, force = false) {
+      if (id === theme.id && !force) return;
       theme = THEMES[id];
       decor.dispose();
       decor = createDecor(scene, theme);
       obstacles.dispose();
-      obstacles = createObstacleView(scene, theme.skins);
+      obstacles = createObstacleView(scene, skinsFor(theme));
       stripes.dispose();
       stripes = stripeTexture(theme.track);
       trackMat.map = stripes;
@@ -215,6 +242,13 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       fog.near = theme.fogNear;
       fog.far = theme.fogFar;
       danger.setBase(theme.sky, theme.fog);
+    },
+    assetsReady() {
+      const egg = getAsset(EGG_FILE);
+      if (egg) eggView.setModel(egg);
+      const d = dinoId;
+      this.setDino(d, true);
+      this.setTheme(theme.id, true);
     },
     memory() {
       return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures };

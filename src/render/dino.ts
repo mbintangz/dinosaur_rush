@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { DinoId } from '../logic/dinos';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { toon } from './materials';
 
 export type AttackAnim = 'none' | 'ba' | 'sa';
@@ -289,6 +290,66 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
       const glow = o.attack === 'sa' ? 0.35 + Math.sin(t * 20) * 0.15 : 0;
       mats.forEach((m, i) => {
         m.color.copy(o.flash ? red : baseColors[i]);
+        m.emissive.setScalar(glow);
+      });
+      group.visible = !o.blink;
+    },
+  };
+}
+
+/** Material glTF -> toon (gaya sama dengan model kode), warna & vertex color dipertahankan. */
+export function toonify(root: THREE.Object3D): THREE.MeshToonMaterial[] {
+  const out: THREE.MeshToonMaterial[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const src = m.material as THREE.MeshStandardMaterial;
+    const t = toon(src.color ?? 0xffffff);
+    t.vertexColors = !!m.geometry.attributes.color;
+    m.material = t;
+    out.push(t);
+  });
+  return out;
+}
+
+/** Dino dari glTF: klip run/jump/duck/ba/sa/hit/idle diputar lewat AnimationMixer. */
+export function createGltfDino(source: THREE.Group & { animations: THREE.AnimationClip[] }): DinoView {
+  const group = new THREE.Group();
+  const model = cloneSkinned(source);
+  group.add(model);
+  const mats = toonify(model);
+  const base = mats.map((m) => m.color.clone());
+  const red = new THREE.Color(0xff3b3b);
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = new Map(source.animations.map((c) => [c.name, mixer.clipAction(c)]));
+  for (const name of ['jump', 'ba', 'sa', 'hit']) {
+    const a = actions.get(name);
+    if (a) {
+      a.setLoop(THREE.LoopOnce, 1);
+      a.clampWhenFinished = true;
+    }
+  }
+  let current = '';
+  let lastT = 0;
+  const play = (name: string) => {
+    if (name === current) return;
+    const next = actions.get(name);
+    if (!next) return;
+    next.reset().play();
+    const prev = actions.get(current);
+    if (prev) next.crossFadeFrom(prev, 0.08, false);
+    current = name;
+  };
+  return {
+    group,
+    animate(t, o) {
+      const dt = Math.max(0, Math.min(0.1, t - lastT));
+      lastT = t;
+      play(o.attack === 'sa' ? 'sa' : o.attack === 'ba' ? 'ba' : o.airborne ? 'jump' : o.ducking ? 'duck' : t === 0 ? 'idle' : 'run');
+      mixer.update(dt);
+      const glow = o.attack === 'sa' ? 0.35 + Math.sin(t * 20) * 0.15 : 0;
+      mats.forEach((m, i) => {
+        m.color.copy(o.flash ? red : base[i]);
         m.emissive.setScalar(glow);
       });
       group.visible = !o.blink;
