@@ -8,10 +8,11 @@ import { createScene } from './render/scene';
 import { createHud } from './ui/hud';
 import { createSelect } from './ui/select';
 import { createStageSelect } from './ui/stageSelect';
+import { nextQuality, QUALITY_LABEL, showHowTo } from './ui/howTo';
 import { createTutorialPrompt, type Gesture } from './ui/tutorialPrompt';
 import { isStageId, STAGES, type StageId } from './logic/stages';
 import { TUTORIAL_STEPS, type TutorialStepId } from './logic/tutorial';
-import { applyResult, isDinoUnlocked, loadSave, saveIsNewer, UNLOCKS, writeSave, type KV, type SaveV1 } from './logic/progress';
+import { applyResult, isDinoUnlocked, loadSave, saveIsNewer, UNLOCKS, writeSave, type KV, type QualitySetting, type SaveV1 } from './logic/progress';
 import { evaluateRun, type MissionStage } from './logic/missions';
 import type { Egg, Obstacle } from './logic/track';
 import { createResults } from './ui/results';
@@ -142,7 +143,37 @@ function soundToggles(): HTMLElement {
     return b;
   };
   row.append(mk('Musik', 'music', (on) => audio.setMusic(on)), mk('Suara', 'sfx', (on) => audio.setSfx(on)));
+  // Sprint 7 T3: Grafis Auto → Tinggi → Rendah, langsung kepake & diingat
+  const gfx = document.createElement('button');
+  gfx.type = 'button';
+  gfx.className = 'toggle';
+  const paintGfx = () => (gfx.textContent = `🎨 Grafis: ${QUALITY_LABEL[save.settings.quality]}`);
+  gfx.addEventListener('click', () => {
+    applyQuality(nextQuality(save.settings.quality));
+    paintGfx();
+  });
+  paintGfx();
+  row.append(gfx);
   return row;
+}
+
+/** Tombol "❓ Cara main" (layar judul & jeda). Tutup → balik ke layar asal. */
+function howToButton(dinoFor: () => DinoId | null): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'toggle howto-btn';
+  b.textContent = '❓ Cara main';
+  b.addEventListener('click', () => showHowTo(dinoFor(), () => b.focus()));
+  return b;
+}
+
+/** Ganti setelan grafis: 'auto' balik ngukur FPS dari tier tersimpan, selain itu tier dipaksa. */
+function applyQuality(qs: QualitySetting) {
+  saveSettings({ quality: qs });
+  tier = qs === 'auto' ? (save.settings.tier ?? 'high') : qs;
+  view.setTier(tier);
+  fpsSampler.reset();
+  sampling = qs === 'auto' && started && tier !== 'low';
 }
 
 // Tier kualitas: 'auto' ukur FPS 3 dtk pertama tiap run (setelah 3-2-1), cuma turun, diingat di save.
@@ -223,6 +254,8 @@ function pickStage() {
     },
   });
   selectRoot.append(soundToggles());
+  const h1 = selectRoot.querySelector('h1');
+  if (h1) h1.after(howToButton(() => null));
   audio.setDanger(false);
   audio.duck(false);
   audio.playMusic('menu');
@@ -262,6 +295,10 @@ function pause() {
   box.className = 'pause-extra';
   if (extra) box.append(extra);
   box.append(soundToggles());
+  const help = document.createElement('div');
+  help.className = 'toggles';
+  help.append(howToButton(() => (state.stageId === 'tutorial' ? null : state.player.dino)));
+  box.append(help);
   // QA S2–5 M4: bisa keluar dari Jeda
   const tut = state.stageId === 'tutorial';
   hud.showOverlay({
@@ -300,6 +337,7 @@ window.addEventListener('blur', pause);
 window.addEventListener('pagehide', pause);
 window.addEventListener('keydown', (e) => {
   if (e.repeat || (e.key !== 'p' && e.key !== 'P' && e.key !== 'Escape')) return;
+  if (document.getElementById('howto')) return; // layar Cara main lagi kebuka (tutup lewat tombolnya)
   if (state.status === 'paused' && started) resume();
   else pause();
 });
@@ -471,3 +509,37 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ---- Sprint 7 T4: main offline (service worker cuma di build produksi) ----
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  const showUpdate = (w: ServiceWorker) => {
+    if (document.getElementById('sw-toast')) return;
+    const t = document.createElement('button');
+    t.id = 'sw-toast';
+    t.type = 'button';
+    t.textContent = '✨ Versi baru siap, ketuk buat muat ulang';
+    t.addEventListener('click', () => w.postMessage('skipWaiting'));
+    document.body.append(t);
+  };
+  navigator.serviceWorker
+    .register('./sw.js', { scope: './' })
+    .then((reg) => {
+      if (reg.waiting && hadController) showUpdate(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w?.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
+        });
+      });
+    })
+    .catch(() => {
+      /* SW gagal (mis. mode privat): game tetap jalan online */
+    });
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+}

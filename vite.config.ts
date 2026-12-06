@@ -1,7 +1,10 @@
 import { defineConfig } from 'vitest/config';
+import { precachePlugin } from './tools/precache-plugin';
 
 export default defineConfig({
   base: './',
+  // Sprint 7 T4: daftar cache offline + sw.js dibikin setelah build
+  plugins: [precachePlugin()],
   build: {
     target: 'es2022',
     rolldownOptions: {
