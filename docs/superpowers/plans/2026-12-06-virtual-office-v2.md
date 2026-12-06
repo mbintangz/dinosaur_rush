@@ -60,3 +60,17 @@ test('nunggu uses waiting greeting', () => { expect(pickGreeting('rukia', 'nungg
 test('every role has 3 greetings', () => { for (const r of ROLES) expect(GREETINGS[r]).toHaveLength(3); });
 ```
 - [ ] **Step 2:** FAIL → **Step 3:** implement → **Step 4:** PASS → **Step 5:** Playwright (390×844 touch + 1280×800 mouse): tap each agent → wave + bubble visible, bubble inside viewport near screen edges, activity resumes after; drag-pan does not trigger → commit `feat(office): tap to wave and greet`.
+
+### Task 5: Local skins (browser-only avatar images)
+**Files:** Create `office/src/data/skinStore.ts` (IndexedDB wrapper), `office/src/scene/skinSprite.ts`, `office/src/ui/skinPanel.ts`; modify `office/src/scene/office.ts` (swap chibi ↔ sprite per role), `office/src/ui/panels.ts` (thumbnail), `office/index.html`, `office/src/ui/office.css`; Test `tests/office/skin.test.ts`.
+**Interfaces:** `createSkinStore(idb: IDBFactory | undefined): { get(role): Promise<Blob | null>; set(role, blob: Blob): Promise<void>; remove(role): Promise<void>; clear(): Promise<void>; available: boolean }` (no IDB → `available=false`, all reads null); pure helpers `fitSize(w: number, h: number, max = 512): { w: number; h: number }`, `validateFile(f: { type: string; size: number }): string | null` (null ok; else Indonesian error "Format harus PNG/JPG/WebP" / "Maks 2 MB"); `createSkinSprite(texture: THREE.Texture): { group: THREE.Group; setPose(p: 'walk'|'kerja'|'review'|'nunggu'|'idle'|'wave', t: number): void }`.
+- [ ] **Step 1: Failing tests**
+```ts
+test('fitSize keeps ratio under 512', () => { expect(fitSize(2048, 1024)).toEqual({ w: 512, h: 256 }); expect(fitSize(300, 200)).toEqual({ w: 300, h: 200 }); });
+test('validateFile', () => { expect(validateFile({ type: 'image/gif', size: 10 })).toBe('Format harus PNG/JPG/WebP'); expect(validateFile({ type: 'image/png', size: 3e6 })).toBe('Maks 2 MB'); expect(validateFile({ type: 'image/webp', size: 1e5 })).toBeNull(); });
+test('no IndexedDB → unavailable, reads null', async () => { const s = createSkinStore(undefined); expect(s.available).toBe(false); expect(await s.get('ichigo')).toBeNull(); });
+test('set/get/remove roundtrip', async () => { /* use fake-indexeddb-free in-memory shim injected as IDBFactory; set ichigo blob → get equals; remove → null */ });
+```
+- [ ] **Step 2:** FAIL → **Step 3:** implement (resize via `createImageBitmap` + `OffscreenCanvas`/canvas → WebP Blob) → **Step 4:** PASS → **Step 5:** Playwright: upload a generic test PNG (repo fixture = simple coloured circle made in the test, **not** any character art) into Ichigo's slot → sprite replaces chibi, all poses + wave work, reload keeps it, "Hapus" restores chibi; network log shows no upload request → commit `feat(office): local browser-only avatar skins`.
+
+Global constraint added: no character art of any kind in repo, tests or fixtures; skins only ever come from the user's own device at runtime.

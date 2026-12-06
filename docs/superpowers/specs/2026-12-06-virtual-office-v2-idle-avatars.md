@@ -5,7 +5,7 @@ Melanjutkan: `2026-12-06-virtual-office-design.md` (v1 sudah jalan di `/office/`
 
 ## Maksud
 1. Kantor harus selalu terlihat hidup. Agent yang `idle` melakukan aktivitas santai sambil menunggu kerjaan.
-2. Avatar chibi diganti menjadi lebih "anime" dan lebih ekspresif: palet warna yang kaya dan seragam kerja per karakter.
+2. Avatar default: chibi original yang lebih "anime". Ditambah **skin lokal**: tangbin bisa memasang gambar avatar pilihannya sendiri yang hanya tersimpan di browsernya.
 
 ## Batasan IP (penting, repo public)
 tangbin melampirkan gambar chibi karakter Bleach sebagai referensi. Karakter, desain kostum, dan gambar itu milik pemegang IP-nya dan pembuat gambarnya.
@@ -24,6 +24,22 @@ Seragam bersama: jaket kerja hitam dengan lis warna aksen dan logo dino Dinosaur
 | Urahara (QA) | pirang pasir `#d9c08a`, pendek | abu `#7b8794` | hijau zaitun `#7a8f3a` | kupluk rajut mustard, kaca pembesar |
 | Ulqiorra (DevOps) | hitam `#14161c`, undercut | biru tua `#2c4a7a` | teal `#1f8f86` | earbud, tablet dengan lampu CI |
 | Inoue (TW) | coklat kastanye `#7a4a2a`, kepang panjang satu | coklat madu `#a06a3a` | kuning `#f2c230` | pensil di telinga, buku catatan |
+
+## Skin lokal (avatar pilihan tangbin, khusus browser sendiri)
+tangbin ingin avatar persis seperti referensinya untuk dinikmati sendiri. Halaman `/office/` ter-deploy di GitHub Pages dari repo public, jadi gambar replika **tidak** dimasukkan ke repo/Pages. Solusinya fitur skin lokal:
+- **Tombol "Ganti avatar"** di header office membuka panel berisi 6 slot (satu per role). Tiap slot punya: pilih gambar dari perangkat (`<input type="file" accept="image/*">`, PNG/JPG/WebP, maks 2 MB, di-resize ke maks 512 px), pratinjau, "Hapus", dan "Reset semua".
+- **Penyimpanan:** IndexedDB browser (`dr-office-skins`, key = role, value = Blob hasil resize). Tidak pernah di-upload, tidak masuk `status.json`, repo, maupun Pages. Teks kecil di panel: "Gambar cuma disimpan di browser ini."
+- **Tampilan:** kalau slot terisi, chibi 3D role itu disembunyikan dan diganti **billboard sprite** (selalu menghadap kamera, alas di lantai, tinggi ≈ chibi 1.6 u, rasio gambar dipertahankan, bayangan bulat di lantai). Gambar dengan latar transparan akan terlihat paling bagus.
+- **Animasi untuk skin** (semua berbasis transform sprite, jadi gambar statis tetap terasa hidup):
+  - jalan: bob naik-turun + miring kiri/kanan ±6°
+  - kerja: goyang kecil 1 Hz
+  - review: zoom pelan 1.0–1.05
+  - nunggu: lompat kecil berulang + ikon "!"
+  - idle (aktivitas): properti aktivitas (cangkir, mangkok, konsol, buku) melayang di sebelah sprite, ditambah efek aktivitas (uap, Zzz, balon chat)
+  - lambai/sapa: lompat 2× + rotasi kiri-kanan ±10° + ikon 👋 di samping, lalu balon sapaan (sapaan dan aturan sama seperti chibi)
+  - stale ⏳ dan label nama tetap tampil
+- **Fallback:** slot kosong, gambar gagal dimuat, atau IndexedDB tidak tersedia (mode privat) → kembali ke chibi original tanpa error. Panel kanan memakai thumbnail skin sebagai avatar kecil kalau ada.
+- **Tap/hit-area** tetap sama (kapsul 1.6×, minimal 48 px).
 
 ## Aktivitas idle
 Tempat di kantor (posisi dibuat builder): **sofa**, **pojok game** (beanbag + TV), **mesin kopi**, **meja pantry** (teko + mangkok mi), **rak buku**, **jendela**.
