@@ -51,3 +51,22 @@ test('keys', () => {
   expect(keyToCommand('Shift')).toBe('sa');
   expect(keyToCommand('x')).toBeNull();
 });
+
+test('slow swipe (< 30 px by 350 ms) never fires sa, reads as swipe on release (QA re-test Low)', () => {
+  const g = createGestureTracker();
+  g.down(T(0, 0, 0));
+  expect(g.move(T(0, -14, 300))).toBeNull();
+  expect(g.tick(HOLD_MIN_MS + 50)).toBeNull();
+  expect(g.holdProgress(HOLD_MIN_MS + 50)).toBeNull();
+  expect(g.move(T(0, -24, 500))).toBeNull();
+  expect(g.up(T(0, -24, 600))).toBe('jump');
+  // slides then comes back to start: no action, still no sa
+  g.down(T(0, 0, 1000));
+  g.move(T(15, 0, 1100));
+  expect(g.tick(1500)).toBeNull();
+  expect(g.up(T(3, 0, 1600))).toBeNull();
+  // small jitter (< 12 px) while holding still counts as hold
+  g.down(T(0, 0, 2000));
+  g.move(T(6, 5, 2100));
+  expect(g.tick(2000 + HOLD_MIN_MS)).toBe('sa');
+});
