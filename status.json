@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06T15:21:57Z",
+  "updatedAt": "2026-12-06T15:34:59Z",
   "activePlan": "docs/superpowers/plans/2026-12-06-sprint1-core-runner.md",
   "agents": {
     "aizen": {
@@ -13,9 +13,9 @@
       "since": "2026-12-06T14:26:32Z"
     },
     "ichigo": {
-      "state": "kerja",
-      "task": "Tes relay Firebase",
-      "since": "2026-12-06T15:21:57Z"
+      "state": "idle",
+      "task": "VO v3 ditunda (PR 35 draft)",
+      "since": "2026-12-06T15:34:59Z"
     },
     "urahara": {
       "state": "idle",
