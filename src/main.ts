@@ -11,7 +11,7 @@ import { createStageSelect } from './ui/stageSelect';
 import { createTutorialPrompt, type Gesture } from './ui/tutorialPrompt';
 import { isStageId, STAGES, type StageId } from './logic/stages';
 import { TUTORIAL_STEPS, type TutorialStepId } from './logic/tutorial';
-import { applyResult, isDinoUnlocked, loadSave, UNLOCKS, writeSave, type KV, type SaveV1 } from './logic/progress';
+import { applyResult, isDinoUnlocked, loadSave, saveIsNewer, UNLOCKS, writeSave, type KV, type SaveV1 } from './logic/progress';
 import { evaluateRun, type MissionStage } from './logic/missions';
 import type { Egg, Obstacle } from './logic/track';
 import { createResults } from './ui/results';
@@ -67,6 +67,13 @@ const kv: KV = {
   },
 };
 let save: SaveV1 = loadSave(kv);
+// QA S2–5 L2: save dari game versi lebih baru → baca-saja, kasih tahu pemain
+if (saveIsNewer(kv)) {
+  const note = document.createElement('div');
+  note.className = 'notice';
+  note.textContent = 'Update game dulu ya, progres kamu dari versi yang lebih baru (nggak bakal ditimpa).';
+  document.body.append(note);
+}
 let dino: DinoId = save.lastDino;
 // ?eggs=all -> telur di semua tempat kosong; ?obs=0 -> tanpa rintangan (khusus tes misi/unlock)
 const debugEggsAll = params.get('eggs') === 'all';
@@ -167,6 +174,7 @@ function startRun(withCountdown: boolean) {
   hud.hideOverlay();
   select.hide();
   started = true;
+  document.body.classList.remove('menu');
   audio.setDanger(false);
   audio.duck(false);
   audio.playMusic(stage === 'tutorial' ? 'land' : STAGES[stage].theme);
@@ -188,8 +196,16 @@ function loadInBackground(files: string[]) {
 }
 const themeFiles = (t: ThemeId) => OBSTACLE_KINDS.map((k) => obstacleFile(t, k));
 
+/** Keluar ke menu: run lama berhenti (P/Esc & blur nggak bisa "ngelanjutin"), HUD disembunyiin (QA L6). */
+function toMenu() {
+  started = false;
+  document.body.classList.add('menu');
+  audio.setDanger(false);
+}
+
 /** Layar pilih stage (layar pertama). Tutorial langsung main; stage lain lewat pilih dino. */
 function pickStage() {
+  toMenu();
   hud.hideOverlay();
   prompt.hide();
   select.hide();
@@ -214,6 +230,7 @@ function pickStage() {
 
 /** Layar pilih dino: dino rekomendasi stage dipilih duluan (pilihan tetap bebas). */
 function pickDino(withCountdown: boolean) {
+  toMenu();
   hud.hideOverlay();
   prompt.hide();
   if (stage === 'tutorial') return pickStage();
@@ -245,7 +262,18 @@ function pause() {
   box.className = 'pause-extra';
   if (extra) box.append(extra);
   box.append(soundToggles());
-  hud.showOverlay({ title: 'Jeda', button: 'Lanjut', onPress: resume, extra: box });
+  // QA S2–5 M4: bisa keluar dari Jeda
+  const tut = state.stageId === 'tutorial';
+  hud.showOverlay({
+    title: 'Jeda',
+    button: 'Lanjut',
+    onPress: resume,
+    extra: box,
+    alt: [
+      { label: tut ? 'Ulangi tutorial' : 'Ulangi', onPress: () => startRun(true) },
+      { label: 'Pilih stage', onPress: pickStage },
+    ],
+  });
   audio.duck(true);
 }
 
@@ -324,7 +352,7 @@ function handle(e: GameEvent) {
         hud.hideOverlay();
       },
       alt: [
-        { label: 'Ganti dino', onPress: () => pickDino(true) },
+        { label: 'Ganti dino (ulang stage)', onPress: () => pickDino(true) },
         { label: 'Pilih stage', onPress: pickStage },
       ],
     });
@@ -368,6 +396,7 @@ const results = createResults(document.querySelector('#overlay')!);
 /** Tamat: nilai misi, simpan bintang terbaik, tampilkan hasil (nggak disimpan kalau gagal wave). */
 function finishStage(st: MissionStage) {
   const r = state.runStats;
+  save = loadSave(kv); // QA S2–5 L4: ambil ulang (tab lain mungkin udah nyimpen bintang)
   const res = evaluateRun(st, { finished: true, dino: state.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits });
   const hadStars = save.stars[st];
   const out = applyResult(save, st, res, r.eggs);

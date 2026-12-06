@@ -77,7 +77,7 @@ Geser jempol di mana aja di layar:
 | 👆 geser **atas** | **lompat** |
 | 👇 geser **bawah** | **nunduk** |
 | 👆 **tap** (ketuk sebentar) | **serangan biasa** |
-| ✋ **tahan** lalu lepas | **jurus spesial**, cuma kalau bar jurus **penuh** |
+| ✋ **tahan** (± ⅓ detik, lingkaran kuning ngisi) | **jurus spesial** langsung keluar tanpa nunggu jari diangkat, cuma kalau bar jurus **penuh** |
 
 Tips:
 - Geser pendek dan cepat udah kebaca, dino langsung gerak sebelum jempolmu diangkat.
@@ -123,7 +123,7 @@ Tiap stage dibagi **3 wave**. Garis di atas layar ada 3 bagian, satu per wave.
 - **Wave 2**: rintangan lebih rapat. Muncul tulisan **Wave 2!**
 - **Wave 3**: paling rapat. Muncul **Wave 3! AWAS METEOR!**, langit jadi merah, meteor berjatuhan, layar goyang, dan HP bergetar.
 
-Di wave 3, **awan debu meteor** ngejar dari belakang. Selama kamu lari normal, awannya nggak bisa nyusul. Tapi tiap kali kamu **kesandung** (melambat), awannya mendekat dan pinggir layar makin merah. Kalau awannya nyusul, kamu kehilangan 1 hati. Dash (tap Bronto/Stego) bikin dino lebih cepat dan bisa ngejauhin awannya lagi.
+Di wave 3, **awan debu meteor** ngejar dari belakang. Awannya **maju pelan terus**, dan makin cepat mendekat tiap kali kamu **kesandung** (pinggir layar makin merah). Tiap rintangan yang kamu lewati dengan bersih bikin awannya mundur sedikit, dan **pecahin batu** bikin mundur lebih jauh. Kalau awannya nyusul, kamu kehilangan 1 hati, walaupun lagi kesandung. Kalau larimu rapi, awannya nggak bakal nyusul.
 
 **Kalau hati habis:**
 
@@ -192,6 +192,7 @@ Habis tamat, muncul layar **Tamat!**: jumlah telur & batu, misi yang berhasil �
 - Tekan tombol bulat **⏸** di pojok kanan atas. Layar jeda nunjukin progres misimu dan tombol Musik/Suara. Musiknya juga ikut diam selama jeda.
 - Game **otomatis jeda** kalau pindah app, narik notifikasi, atau layar mati.
 - Tekan **Lanjut**, terus ada hitung mundur **3, 2, 1** (pakai bunyi tik) biar kamu siap dulu.
+- Mau mulai dari awal atau ganti stage? Tekan **Ulangi** atau **Pilih stage** di layar jeda.
 
 ## 12. Pasang di layar utama HP 📲
 

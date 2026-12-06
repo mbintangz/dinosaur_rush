@@ -99,6 +99,22 @@
     .missions .lb{flex:1}
     .missions .pg{font-weight:800;white-space:nowrap}
     .missions.results .m.ok .pg{color:#9dff8a}
+    /* QA S2–5 L7: layar pendek (360×640) muat tanpa scroll */
+    #select,#overlay{justify-content:safe center}
+    @media (max-height:720px){
+      #select{gap:8px;padding:12px 14px}
+      #select h1{font-size:28px}
+      #select .card{min-height:62px;gap:10px;border-radius:14px}
+      #select .card img,#select .card .ph{width:54px;height:54px;font-size:36px}
+      #select .card b{font-size:18px}
+      #select .card small{font-size:12px;line-height:1.3}
+      #select .card.stage{min-height:62px}
+      #select .card.stage .ph{width:46px;height:46px;font-size:30px}
+      #select .go{font-size:20px;padding:10px 32px}
+      #select .back{padding:6px 16px}
+      .missions{gap:3px}
+      .missions .m{padding:3px 10px;font-size:13px}
+    }
     .missions.results .m.no .pg{color:#ff9d8a}
     .missions .st.pop{animation:starPop .45s cubic-bezier(.3,1.8,.5,1) both}
     @keyframes starPop{0%{transform:scale(0) rotate(-90deg);opacity:0}100%{transform:none;opacity:1}}
@@ -110,6 +126,14 @@
     .pause-extra{display:flex;flex-direction:column;align-items:center;gap:12px}
     #overlay{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow-y:auto;padding:16px 12px;box-sizing:border-box;background:rgba(20,40,30,.55);color:#fff;text-align:center}
     #overlay.show{display:flex}
+    #overlay.results{background:rgba(10,24,16,.86);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+    body.menu #hud{display:none}
+    .notice{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);z-index:20;max-width:min(92vw,420px);padding:8px 14px;border-radius:12px;background:#ff7043;color:#fff;font:700 14px system-ui,sans-serif;text-align:center;box-shadow:0 3px 0 #c24a25;pointer-events:none}
+    .hold-ring{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;opacity:0;transform:scale(.7);transition:opacity .1s,transform .1s;z-index:5}
+    .hold-ring.on{opacity:1;transform:scale(1)}
+    .hold-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+    .hold-ring circle{fill:rgba(0,0,0,.18);stroke:rgba(255,255,255,.45);stroke-width:4}
+    .hold-ring .fill{fill:none;stroke:#ffd23f;stroke-width:5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
     #overlay h1{font-size:48px;margin:0;text-shadow:0 3px 0 rgba(0,0,0,.35)}
     #overlay button{font:700 22px system-ui,sans-serif;padding:14px 36px;border:0;border-radius:999px;background:#ffd23f;color:#3b2a00;box-shadow:0 4px 0 #c79b00;touch-action:manipulation}
   </style>

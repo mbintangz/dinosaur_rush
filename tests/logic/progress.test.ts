@@ -2,6 +2,8 @@ import { expect, test } from 'vitest';
 import {
   applyResult,
   CORRUPT_KEY,
+  corruptKey,
+  saveIsNewer,
   isDinoUnlocked,
   isStageUnlocked,
   loadSave,
@@ -30,7 +32,32 @@ test('corrupt json → fresh + backup', () => {
   const kv = memKV({ [SAVE_KEY]: '{bad' });
   const s = loadSave(kv);
   expect(totalStars(s)).toBe(0);
-  expect(kv.get(CORRUPT_KEY)).toBe('{bad');
+  expect(JSON.parse(kv.get(CORRUPT_KEY)!)).toMatchObject({ raw: '{bad' });
+});
+
+test('L3: corrupt backups keep 3 timestamped slots', () => {
+  const kv = memKV({});
+  for (let i = 1; i <= 4; i++) {
+    kv.set(SAVE_KEY, `{bad${i}`);
+    loadSave(kv, () => `t${i}`);
+  }
+  expect([0, 1, 2].map((i) => JSON.parse(kv.get(corruptKey(i))!))).toEqual([
+    { at: 't4', raw: '{bad4' },
+    { at: 't3', raw: '{bad3' },
+    { at: 't2', raw: '{bad2' },
+  ]);
+  expect(kv.get(corruptKey(3))).toBeNull();
+});
+
+test('L2: save from a newer version is never overwritten', () => {
+  const newer = JSON.stringify({ version: 2, stars: {} });
+  const kv = memKV({ [SAVE_KEY]: newer });
+  expect(saveIsNewer(kv)).toBe(true);
+  const s = loadSave(kv);
+  expect(totalStars(s)).toBe(0);
+  writeSave(kv, s);
+  expect(kv.get(SAVE_KEY)).toBe(newer);
+  expect(kv.get(CORRUPT_KEY)).toBeNull();
 });
 
 test('wrong shapes inside a valid json do not crash', () => {

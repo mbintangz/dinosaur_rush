@@ -52,14 +52,15 @@ test('retry shows the same obstacles (deterministic track)', () => {
 });
 
 // --- chaser ---
-test('steady running keeps gap at max', () => {
-  expect(stepChaser(12, 10, 1).gap).toBe(12);
+test('cloud creeps 0.06 per unit travelled (0.6 u/s at speed 10)', () => {
+  expect(stepChaser(12, 10, 1).gap).toBeCloseTo(11.4);
 });
-test('stumble speed closes 5 units per second', () => {
-  expect(stepChaser(12, 5, 1).gap).toBeCloseTo(7);
+test('stumble speed closes 5 + creep per second', () => {
+  expect(stepChaser(12, 5, 1).gap).toBeCloseTo(12 - 5 - 0.3);
 });
-test('dash cannot exceed max gap', () => {
-  expect(stepChaser(10, 16, 1).gap).toBe(12);
+test('bonus recovers gap, capped at max', () => {
+  expect(stepChaser(10, 10, 0.05, CHASER.rockBonus).gap).toBeCloseTo(11.97);
+  expect(stepChaser(11.9, 16, 1, 2).gap).toBe(12);
 });
 test('caught resets to 8', () => {
   expect(stepChaser(1, 5, 1)).toEqual({ gap: 8, caught: true });
@@ -69,7 +70,9 @@ test('chaser inactive before wave 3, starts at 12 in wave 3', () => {
   const a = runTo({ ...createGame(1), obstacles: [] }, (s) => s.distance >= 590);
   expect(a.state.chaserGap).toBeNull();
   const b = runTo(a.state, (s) => s.distance >= 610);
-  expect(b.state.chaserGap).toBe(CHASER.startGap);
+  // mulai di 12 lalu langsung maju pelan (tanpa rintangan = nggak ada pemulihan)
+  expect(b.state.chaserGap).toBeGreaterThan(CHASER.startGap - 1);
+  expect(b.state.chaserGap).toBeLessThan(CHASER.startGap);
 });
 
 test('hit + caught in same step costs one heart', () => {
@@ -87,10 +90,10 @@ test('hit + caught in same step costs one heart', () => {
 test('caught alone costs a heart and resets the gap', () => {
   const base = createGame(1);
   const s: GameState = { ...base, obstacles: [], distance: 700, wave: 2, announcedWave: 2, chaserGap: 0.1, player: { ...base.player, stumbleT: 0 } };
-  // kesandung = lari 0.5x -> gap turun 0.25 per 0.05 dtk -> ketangkep, tapi kebal (kesandung) -> nyawa utuh
+  // kesandung = kebal rintangan, tapi awan tetap ngurangin nyawa (QA S2–5 M1)
   const r = stepGame(s, 0.05, []);
   expect(r.events.some((e) => e.type === 'caught')).toBe(true);
-  expect(r.state.player.hearts).toBe(3);
+  expect(r.state.player.hearts).toBe(2);
   expect(r.state.chaserGap).toBe(CHASER.resetGap);
   const s2: GameState = { ...s, player: { ...base.player }, chaserGap: 0 };
   const r2 = stepGame(s2, 0.0001, []);

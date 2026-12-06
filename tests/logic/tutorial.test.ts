@@ -108,3 +108,22 @@ test('early right answer (jump right at the prompt) is held and fired at the hol
   expect(s.tutorial?.step).toBe(2);
   expect(r.events.some((e) => e.type === 'hit')).toBe(false);
 });
+
+test('L1: already in a side lane at the lane prompt → step passes at once; swipe back into the rock is ignored', () => {
+  let s = stepGame(tut(), 0.05, ['right']).state; // geser duluan sebelum prompt
+  expect(s.player.lane).toBe(2);
+  let passed = false;
+  for (let i = 0; i < 400 && !passed; i++) {
+    const r = stepGame(s, 0.05, []);
+    passed = r.events.some((e) => e.type === 'tutorialStepDone' && e.step === 0);
+    s = r.state;
+  }
+  expect(passed).toBe(true);
+  expect(s.distance).toBeLessThan(40);
+  // geser kiri balik ke lajur tengah (ada batu) sebelum rintangan lewat → diabaikan
+  const back = stepGame(s, 0.05, ['left']);
+  expect(back.state.player.lane).toBe(2);
+  const rest = run(back.state, 3);
+  expect(rest.events.some((e) => e.type === 'hit')).toBe(false);
+  expect(rest.state.tutorial?.step).toBeGreaterThanOrEqual(1);
+});
