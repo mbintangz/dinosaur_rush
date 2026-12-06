@@ -3,7 +3,7 @@ import { ROLES, type RoleId } from './types';
 
 export const SKIN_DB = 'dr-office-skins';
 const STORE = 'skins';
-export const SKIN_MAX_BYTES = 2 * 1024 * 1024;
+export const SKIN_MAX_BYTES = 8 * 1024 * 1024;
 export const SKIN_MAX_PX = 512;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
@@ -16,7 +16,7 @@ export function fitSize(w: number, h: number, max = SKIN_MAX_PX): { w: number; h
 /** null = oke; selain itu pesan error bahasa Indonesia. */
 export function validateFile(f: { type: string; size: number }): string | null {
   if (!TYPES.includes(f.type)) return 'Format harus PNG/JPG/WebP';
-  if (f.size > SKIN_MAX_BYTES) return 'Maks 2 MB';
+  if (f.size > SKIN_MAX_BYTES) return 'Maks 8 MB';
   return null;
 }
 

@@ -8,7 +8,7 @@ test('fitSize keeps ratio under 512', () => {
 
 test('validateFile', () => {
   expect(validateFile({ type: 'image/gif', size: 10 })).toBe('Format harus PNG/JPG/WebP');
-  expect(validateFile({ type: 'image/png', size: 3e6 })).toBe('Maks 2 MB');
+  expect(validateFile({ type: 'image/png', size: 9e6 })).toBe('Maks 8 MB');
   expect(validateFile({ type: 'image/webp', size: 1e5 })).toBeNull();
 });
 

@@ -74,11 +74,24 @@ const render = (v: OfficeView, meta: PollMeta) => {
   office.setView(v);
   replan();
   rerender();
-  live.textContent = meta.delayed ? '🟠 data tertunda' : `🟢 Live · ${wibTime(new Date())}`;
+  lastDelayed = meta.delayed;
+  showLive();
+};
+let lastDelayed = false;
+// QA office v3 O3: "Live" cuma hijau kalau beneran realtime (atau demo); fallback GitHub = kuning
+const showLive = () => {
+  const dot = lastDelayed ? '🟠' : rtOn || demo ? '🟢' : '🟡';
+  live.textContent = lastDelayed ? '🟠 data tertunda' : `${dot} Update · ${wibTime(new Date())}`;
 };
 const showSource = () => {
-  src.textContent = rtOn ? '🟢 Realtime' : '🟡 GitHub (bisa telat 5 mnt) ⓘ';
-  src.title = rtOn ? 'Status langsung dari database realtime' : 'Status dari GitHub · bisa telat sampai 5 menit karena cache GitHub';
+  // QA office v3 O4: mode demo nggak pakai GitHub
+  src.textContent = demo ? '🧪 Demo (data contoh)' : rtOn ? '🟢 Realtime' : '🟡 GitHub (bisa telat 5 mnt) ⓘ';
+  src.title = demo
+    ? 'Mode demo: status contoh, nggak ambil data asli'
+    : rtOn
+      ? 'Status langsung dari database realtime'
+      : 'Status dari GitHub · bisa telat sampai 5 menit karena cache GitHub. Realtime dicoba lagi tiap 60 dtk.';
+  showLive();
 };
 
 const poller = createPoller({ owner: 'mbintangz', repo: 'dinosaur_rush', fetchFn: demo ? demoFetch : undefined, onView: render });
@@ -88,20 +101,28 @@ startPolling(poller, {
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
   clearTimeout: (id) => window.clearTimeout(id as number),
 });
-// realtime Firebase (≤ 5 dtk); error berulang → balik ke GitHub tiap 5 dtk
-if (!demo && params.get('rt') !== '0') {
-  const rt = createRealtime(RT_URL, typeof EventSource === 'undefined' ? undefined : EventSource, (raw) => {
-    rtOn = true;
-    showSource();
-    poller.setExternalStatus(raw);
-  }, () => {
-    rtOn = false;
-    showSource();
-    poller.setExternalStatus(null);
-  });
-  rtOn = false;
-  void rt;
-}
+// realtime Firebase (≤ 5 dtk); error berulang → GitHub, lalu coba sambung lagi tiap 60 dtk (QA office v3 O5)
+const RT_RETRY_MS = 60_000;
+const connectRealtime = () => {
+  createRealtime(
+    RT_URL,
+    typeof EventSource === 'undefined' ? undefined : EventSource,
+    (raw) => {
+      if (!rtOn) {
+        rtOn = true;
+        showSource();
+      }
+      poller.setExternalStatus(raw);
+    },
+    () => {
+      rtOn = false;
+      showSource();
+      poller.setExternalStatus(null);
+      window.setTimeout(connectRealtime, RT_RETRY_MS);
+    },
+  );
+};
+if (!demo && params.get('rt') !== '0' && typeof EventSource !== 'undefined') connectRealtime();
 showSource();
 
 // ---- jadwal aktivitas idle (tiap 1 dtk) ----
