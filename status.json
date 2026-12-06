@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06T15:34:59Z",
+  "updatedAt": "2026-12-06T15:47:17Z",
   "activePlan": "docs/superpowers/plans/2026-12-06-sprint1-core-runner.md",
   "agents": {
     "aizen": {
@@ -13,9 +13,9 @@
       "since": "2026-12-06T14:26:32Z"
     },
     "ichigo": {
-      "state": "idle",
-      "task": "VO v3 ditunda (PR 35 draft)",
-      "since": "2026-12-06T15:34:59Z"
+      "state": "kerja",
+      "task": "Virtual Office studio cozy",
+      "since": "2026-12-06T15:47:17Z"
     },
     "urahara": {
       "state": "idle",
