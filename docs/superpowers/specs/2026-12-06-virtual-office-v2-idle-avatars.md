@@ -48,3 +48,22 @@ Tempat di kantor (posisi dibuat builder): **sofa**, **pojok game** (beanbag + TV
 - **Determinisme:** pilihan acak di-seed dari `role + blok 10 menit (WIB)`, jadi dua orang yang membuka halaman di waktu sama melihat hal yang mirip. Ini tidak perlu sinkron sempurna.
 - **Panel kanan:** status idle ditampilkan sebagai "💤 Idle · ☕ ngopi" (emoji + nama aktivitas).
 - **Performa:** properti aktivitas (cangkir, mangkok, konsol, buku) di-pool; maksimal 6 agent bergerak sekaligus; animasi berbasis transform, tanpa skinning.
+
+## Interaksi: klik / tap avatar → melambai + menyapa
+- **Pemicu:** klik mouse atau tap di avatar. Hit-area dibuat lebih besar dari badan karakter: kapsul tak terlihat sekitar 1.6× tinggi chibi, dan minimal **48×48 px** di layar HP. Dipilih lewat raycast. Kalau hit-area beberapa agent tumpang tindih, yang menang adalah agent yang paling dekat ke kamera. Drag/pan kamera lebih dari 8 px tidak dihitung sebagai tap.
+- **Reaksi (2.5 dtk):** karakter menoleh ke kamera, tangan kanan melambai 3×, lalu balon chat muncul di atas kepala dengan sapaan, plus ✨ kecil. Kalau sedang jalan, dia berhenti dulu. Kalau sedang duduk kerja, dia melambai sambil tetap duduk.
+- **Setelah itu:** kembali ke aktivitas atau pose sebelumnya, dan timer aktivitas dilanjutkan (tidak di-reset). Tap lagi saat sedang menyapa tidak berefek. Cooldown per agent 3 dtk.
+- **Status tidak berubah:** ini murni kosmetik, tidak menulis ke `status.json`.
+- **Sapaan (dipilih acak bergantian, tidak sama dua kali berturut-turut):**
+
+| Role | Sapaan 1 | Sapaan 2 | Sapaan 3 |
+|---|---|---|---|
+| Aizen | "Yo bro! Sprint aman terkendali 📋" | "Halo! Butuh update progres?" | "Sip, semua lagi on track 👍" |
+| Rukia | "Hai! Ada ide fitur baru? ✏️" | "Halo bro, desainnya udah siap!" | "Yo! Mau ngobrolin requirement?" |
+| Ichigo | "Yo! Lagi ngoding nih 💻" | "Halo bro! Dino-nya makin keren 🦖" | "Hai! Build-nya ijo semua!" |
+| Urahara | "Halo! Bug aman, gue jagain 🔍" | "Yo bro, udah gue tes semua!" | "Hai! Nemu bug? Lapor ke gue 😎" |
+| Ulqiorra | "Hai. CI ijo, deploy lancar ✅" | "Halo bro, server aman." | "Yo. Pipeline siap jalan 🚀" |
+| Inoue | "Haii! Dokumentasinya udah rapi 📒" | "Halo bro! Mau baca panduan main?" | "Hai hai! Semangat ya hari ini ✨" |
+
+- Kalau agent sedang `nunggu`, sapaan diganti menjadi "Bro, gue lagi nunggu jawaban lo nih 🙋".
+- Balon chat memakai HTML overlay (CSS2D) yang mengikuti posisi kepala, font minimal 14 px, lebar maksimal 220 px, dan tidak keluar dari layar (di-clamp ke tepi viewport).

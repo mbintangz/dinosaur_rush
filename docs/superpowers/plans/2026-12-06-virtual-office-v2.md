@@ -20,6 +20,7 @@
 2. **Status flips while walking** — agent re-targets to desk immediately. Test in Task 1.
 3. **All 6 idle at night** — spot capacity respected (sofa ≤ 2 tidur, others choose other spots). Test in Task 1.
 4. **Same 10-min block, two page loads** — same picks. Test in Task 1.
+6. **Tapping during a pan or on overlapping agents** — pan never greets; nearest agent greets. Check in Task 4.
 5. **Agent far from desk on interrupt** — poof-teleport after 3 s, never longer. Check in Task 3.
 
 ---
@@ -48,3 +49,14 @@ test('tidur only at night or after 60 min idle', () => {});
 ### Task 3: Activity spots, props, animations, wiring
 **Files:** Modify `office/src/scene/office.ts` (spots: game corner with beanbag + TV, coffee machine, pantry table, bookshelf, window; waypoint graph), create `office/src/scene/activities.ts` (pooled props: cup, noodle bowl + steam, handheld console, book; per-activity transform animations; speech bubbles; poof FX), modify `office/src/main.ts` (replan every 1 s with `planAgents`), `office/src/ui/panels.ts` (idle label "💤 Idle · ☕ ngopi").
 - [ ] Implement → `npm run lint && npm test && npm run build` PASS → Playwright with mocked `status.json` (all idle, then flip 2 to kerja, night toggle) → screenshots of each activity and the return-to-desk → commit `feat(office): idle activities and props` → push, PR to `development`.
+
+### Task 4: Tap/click → wave + greeting
+**Files:** Create `office/src/data/greetings.ts` (pure), `office/src/scene/interact.ts`; modify `office/src/scene/chibi.ts` (`wave(): void` animation), `office/src/main.ts`; Test `tests/office/greetings.test.ts`.
+**Interfaces:** `export const GREETINGS: Record<RoleId, readonly [string, string, string]>` (spec table, exact text); `export const WAITING_GREETING = 'Bro, gue lagi nunggu jawaban lo nih 🙋'`; `pickGreeting(role: RoleId, state: AgentState, last: string | null, rnd: () => number): string` (never returns `last`; `nunggu` → waiting greeting); `createInteract(canvas, camera, agents): { onTap(cb: (role: RoleId) => void): void }` (pointerdown/up, ≤ 8 px movement, raycast against invisible hit capsules 1.6× chibi, min 48 px screen size, nearest wins); per-agent 3 s cooldown; plan timers paused during the 2.5 s wave.
+- [ ] **Step 1: Failing tests**
+```ts
+test('never repeats last greeting', () => { for (let i = 0; i < 200; i++) expect(pickGreeting('ichigo', 'kerja', GREETINGS.ichigo[0], Math.random)).not.toBe(GREETINGS.ichigo[0]); });
+test('nunggu uses waiting greeting', () => { expect(pickGreeting('rukia', 'nunggu', null, () => 0)).toBe(WAITING_GREETING); });
+test('every role has 3 greetings', () => { for (const r of ROLES) expect(GREETINGS[r]).toHaveLength(3); });
+```
+- [ ] **Step 2:** FAIL → **Step 3:** implement → **Step 4:** PASS → **Step 5:** Playwright (390×844 touch + 1280×800 mouse): tap each agent → wave + bubble visible, bubble inside viewport near screen edges, activity resumes after; drag-pan does not trigger → commit `feat(office): tap to wave and greet`.
