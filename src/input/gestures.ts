@@ -12,10 +12,12 @@ export const SWIPE_MIN_PX = 30;
 export const TAP_MAX_MS = 350;
 export const HOLD_MIN_MS = 350;
 /**
- * QA re-test PR 33 (Low): jari yang geser pelan (belum 30 px pas 350 ms) dulu kebaca SA.
- * Begitu jari geser ≥ ini, timer SA batal dan sentuhan dianggap swipe pelan.
+ * Sprint 7 Task 1 (QA re-test PR 33, Low): jari yang geser pelan dulu kebaca SA.
+ * Tahan = jari tetap dalam HOLD_SLOP_PX dari titik awal. Lewat dari itu = geser (timer SA batal),
+ * dan pas dilepas cukup SLOW_SWIPE_MIN_PX buat dihitung swipe.
  */
-export const SLIDE_MIN_PX = 12;
+export const HOLD_SLOP_PX = 12;
+export const SLOW_SWIPE_MIN_PX = 20;
 /** Indikator lingkaran tahan baru muncul setelah ini, biar tap biasa nggak kedip. */
 export const HOLD_HINT_MS = 120;
 
@@ -25,13 +27,13 @@ export function classifySwipe(dx: number, dy: number, min = SWIPE_MIN_PX): Comma
   return dy < 0 ? 'jump' : 'duck';
 }
 
+/** Klasifikasi pas jari dilepas (tanpa riwayat gerak): diam → tap/tahan, geser → swipe pelan. */
 export function classifyGesture(start: Touch1, end: Touch1): Command | null {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
-  const swipe = classifySwipe(dx, dy);
-  if (swipe) return swipe;
-  // gerak < SWIPE_MIN_PX dianggap diam (dulu 15–30 px = nggak ada aksi)
-  return end.t - start.t < TAP_MAX_MS ? 'ba' : 'sa';
+  const fast = end.t - start.t < TAP_MAX_MS;
+  if (Math.hypot(dx, dy) < HOLD_SLOP_PX) return fast ? 'ba' : 'sa';
+  return classifySwipe(dx, dy, SLOW_SWIPE_MIN_PX) ?? (fast ? 'ba' : null);
 }
 
 /**
@@ -53,7 +55,7 @@ export function createGestureTracker() {
       if (!start || done) return null;
       const dx = p.x - start.x;
       const dy = p.y - start.y;
-      if (Math.hypot(dx, dy) >= SLIDE_MIN_PX) sliding = true;
+      if (Math.hypot(dx, dy) > HOLD_SLOP_PX) sliding = true;
       const c = classifySwipe(dx, dy);
       if (c) done = true;
       return c;
@@ -72,8 +74,9 @@ export function createGestureTracker() {
     },
     up(p: Touch1): Command | null {
       if (!start) return null;
-      // swipe pelan: arah dari posisi lepas (≥ SLIDE_MIN_PX), kalau balik ke titik awal = nggak ada aksi
-      const c = done ? null : sliding ? classifySwipe(p.x - start.x, p.y - start.y, SLIDE_MIN_PX) : classifyGesture(start, p);
+      // geser pelan: swipe kalau ≥ SLOW_SWIPE_MIN_PX, kurang dari itu = tap (kalau cepat) atau nggak ada aksi
+      const fast = p.t - start.t < TAP_MAX_MS;
+      const c = done ? null : sliding ? (classifySwipe(p.x - start.x, p.y - start.y, SLOW_SWIPE_MIN_PX) ?? (fast ? 'ba' : null)) : classifyGesture(start, p);
       start = null;
       done = false;
       sliding = false;
