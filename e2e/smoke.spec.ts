@@ -13,17 +13,18 @@ test('game kebuka di HP, bisa mulai lari tanpa error', async ({ page }) => {
 
   await page.goto('/?seed=42&len=100');
 
-  const overlay = page.locator('#overlay');
-  await expect(overlay).toBeVisible();
-  await expect(overlay).toContainText('Dinosaur Rush');
+  // Sejak Sprint 2 layar pertama = pilih dino.
+  const select = page.locator('#select');
+  await expect(select).toBeVisible();
+  await expect(select).toContainText('Pilih dino');
 
   const canvas = page.locator('#game');
   const box = await canvas.boundingBox();
   expect(box?.width).toBeGreaterThan(0);
   expect(box?.height).toBeGreaterThan(0);
 
-  await overlay.getByRole('button').click();
-  await expect(overlay).toBeHidden();
+  await select.locator('.go').click();
+  await expect(select).toBeHidden();
 
   // Biarkan game jalan sebentar supaya loop render dan logika ke-eksekusi.
   await page.waitForTimeout(1500);
