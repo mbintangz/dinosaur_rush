@@ -34,7 +34,7 @@ export function createOffice(container: HTMLElement, canvas: HTMLCanvasElement, 
   const scene = new THREE.Scene();
   const studio = buildStudio(scene);
   const lighting = createLighting(scene, renderer, studio);
-  const agents = createAgents(scene, { art: opts.avatar !== '3d' });
+  const agents = createAgents(scene, { art: opts.avatar === '2d' });
   const ambient = createAmbient(scene, studio);
   let ci: CiState = 'unknown';
   let ulqState = agents.list.ulqiorra.state;

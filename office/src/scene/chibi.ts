@@ -6,29 +6,49 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createKit, type Kit } from './kit';
 
 /**
- * Chibi original (spec v2 "Avatar"): kepala besar, mata besar 2 highlight, toon 2 tingkat + outline.
- * Seragam: jaket hitam lis aksen + logo dino di dada. Sengaja nggak meniru ciri karakter mana pun
- * (lihat "Batasan IP" di spec v2). Tiap bagian badan = 1 mesh warna per-vertex + 1 outline.
+ * Chibi 3D original (spec v2 "Avatar", revisi 3D per deskripsi tangbin): kepala besar, mata besar 2 highlight,
+ * toon 2 tingkat + outline. Tiap role punya rambut + baju sendiri (atasan/bawahan), plus badge logo dino kecil.
+ * Ambil ciri umum (warna rambut, palet baju, siluet); ciri pengenal khas karakter anime mana pun SENGAJA nggak
+ * dipakai (lihat "Batasan IP" di spec v2): nggak ada tanduk/garis air mata, helai rambut di pipi, topi belang,
+ * tongkat, jepit bunga, pedang besar.
  */
-type HairStyle = 'slick' | 'ponytail' | 'messy' | 'beanie' | 'undercut' | 'braid';
+type HairStyle = 'tufts' | 'long' | 'neat' | 'sidepart' | 'bob' | 'hat';
+type TopKind = 'kimono' | 'coat' | 'blouse' | 'highcollar';
+type BottomKind = 'hakama' | 'skirt' | 'pants';
 interface Look {
   hair: number;
   eyes: number;
   skin: number;
   style: HairStyle;
+  top: TopKind;
+  /** warna utama atasan */
+  main: number;
+  /** kerah dalam / lis */
+  inner: number;
+  /** sabuk (obi) / lis bawah */
+  belt: number;
+  bottom: BottomKind;
+  legs: number;
+  shoes: number;
 }
 
-const LOOKS: Record<RoleId, Look> = {
-  aizen: { hair: 0x4a2f23, eyes: 0x5b6068, skin: 0xf3d2b5, style: 'slick' },
-  rukia: { hair: 0x1f2a4d, eyes: 0x7cc0e8, skin: 0xf6dcc4, style: 'ponytail' },
-  ichigo: { hair: 0x7a1f2b, eyes: 0x6b4a2b, skin: 0xe9c19c, style: 'messy' },
-  urahara: { hair: 0xd9c08a, eyes: 0x7b8794, skin: 0xeccaa8, style: 'beanie' },
-  ulqiorra: { hair: 0x2f4f57, eyes: 0x2c4a7a, skin: 0xecc29e, style: 'undercut' },
-  inoue: { hair: 0x7a4a2a, eyes: 0xa06a3a, skin: 0xf5d0b0, style: 'braid' },
+const BLACK = 0x1d1f24;
+const WHITE = 0xf2f2f0;
+export const LOOKS: Record<RoleId, Look> = {
+  // rambut coklat pendek belah samping, mantel panjang hitam lis putih
+  aizen: { hair: 0x5a3a26, eyes: 0x5b6068, skin: 0xf3d2b5, style: 'sidepart', top: 'coat', main: BLACK, inner: WHITE, belt: WHITE, bottom: 'pants', legs: BLACK, shoes: 0x2b2e36 },
+  // rambut gelap bob seleher + poni samping, kimono hitam + hakama hitam, obi biru muda
+  rukia: { hair: 0x1c1d26, eyes: 0x7cc0e8, skin: 0xf6dcc4, style: 'bob', top: 'kimono', main: BLACK, inner: WHITE, belt: 0x7cc0e8, bottom: 'hakama', legs: BLACK, shoes: WHITE },
+  // rambut oranye pendek jumputan, kimono hitam kerah putih + hakama hitam, obi merah
+  ichigo: { hair: 0xf08a2c, eyes: 0x6b4a2b, skin: 0xe9c19c, style: 'tufts', top: 'kimono', main: BLACK, inner: WHITE, belt: 0xe8453c, bottom: 'hakama', legs: BLACK, shoes: WHITE },
+  // topi bundar hijau bintik putih, atasan gaya Jepang hijau lis hitam, celana panjang hijau
+  urahara: { hair: 0xd9c08a, eyes: 0x7b8794, skin: 0xeccaa8, style: 'hat', top: 'kimono', main: 0x3f7d4a, inner: BLACK, belt: BLACK, bottom: 'pants', legs: 0x3f7d4a, shoes: 0x2b2e36 },
+  // rambut hitam rapi, kulit pucat, mata hijau, atasan putih kerah tinggi + celana putih, jepit berlian teal
+  ulqiorra: { hair: 0x1a1b20, eyes: 0x3aa66a, skin: 0xf3e6dc, style: 'neat', top: 'highcollar', main: WHITE, inner: 0xc9ccd2, belt: 0xc9ccd2, bottom: 'pants', legs: WHITE, shoes: 0x2b2e36 },
+  // rambut oranye panjang sepinggang belah tengah, blus putih + rok panjang abu-abu
+  inoue: { hair: 0xeb8a3c, eyes: 0x8a6a4a, skin: 0xf5d0b0, style: 'long', top: 'blouse', main: 0xf7f7f5, inner: 0xe4e4e8, belt: 0x8a8f98, bottom: 'skirt', legs: 0x8a8f98, shoes: 0x6b4a3a },
 };
 
-const JACKET = 0x1d1f24;
-const PANTS = 0x5f6672;
 const HEAD_Y = 1.2;
 const HEAD_R = 0.44;
 const hex = (c: string) => parseInt(c.slice(1), 16);
@@ -118,45 +138,76 @@ function createRig(): Rig {
   };
 }
 
+/** Cangkang rambut samping + belakang (bagian depan/muka dibiarkan terbuka). */
+function shell(k: Kit, color: number, r: number, thetaEnd: number, y = 0, thetaStart = 0) {
+  const open = 1.0; // lebar bukaan muka (radian, tiap sisi)
+  const g = new THREE.SphereGeometry(r, 20, 12, Math.PI / 2 + open, Math.PI * 2 - open * 2, thetaStart, thetaEnd - thetaStart);
+  k.geo(g, color, new THREE.Matrix4().makeTranslation(0, y, -0.02));
+}
+
 function hair(k: Kit, look: Look, accent: number) {
   const h = look.hair;
   const r = HEAD_R;
-  const cap = new THREE.SphereGeometry(r * 1.08, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55);
-  k.geo(cap, h, new THREE.Matrix4().makeRotationX(-0.28));
+  const cap = () => k.geo(new THREE.SphereGeometry(r * 1.08, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), h, new THREE.Matrix4().makeRotationX(-0.28));
   switch (look.style) {
-    case 'slick': // pendek rapi disisir ke belakang (tanpa poni)
+    case 'tufts': // pendek, jumputan bulat lembut (bukan runcing)
+      cap();
+      for (const [x, y, z] of [[-0.22, 0.33, 0.2], [0.05, 0.38, 0.22], [0.26, 0.31, 0.17], [-0.34, 0.2, 0.0], [0.33, 0.22, -0.06], [0.0, 0.36, -0.2], [-0.13, 0.27, 0.32], [0.15, 0.25, 0.33], [-0.25, 0.25, -0.25], [0.25, 0.27, -0.24]])
+        k.ball(0.13, h, x, y, z, 1.15, 0.62, 1.1);
+      break;
+    case 'long': // panjang sepinggang, belah tengah, sisi membingkai muka
+      cap();
+      shell(k, h, r * 1.12, Math.PI * 0.72);
+      k.ball(0.17, h, -0.16, 0.3, 0.29, 1.35, 0.55, 0.7);
+      k.ball(0.17, h, 0.16, 0.3, 0.29, 1.35, 0.55, 0.7);
+      k.ball(0.1, h, -0.39, -0.2, 0.14, 0.7, 1.9, 0.8);
+      k.ball(0.1, h, 0.39, -0.2, 0.14, 0.7, 1.9, 0.8);
+      k.geo(new THREE.CapsuleGeometry(0.3, 0.42, 6, 12), h, new THREE.Matrix4().compose(
+        new THREE.Vector3(0, -0.52, -0.3), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.12), new THREE.Vector3(1.15, 1, 0.42)));
+      break;
+    case 'neat': // hitam rapi nutup telinga, poni disapu ke samping + jepit berlian teal
+      cap();
+      shell(k, h, r * 1.1, Math.PI * 0.62);
+      k.ball(0.2, h, -0.12, 0.29, 0.3, 1.5, 0.55, 0.7);
+      k.ball(0.12, h, 0.2, 0.3, 0.3, 1.2, 0.5, 0.6);
+      k.geo(new THREE.OctahedronGeometry(0.055), accent, new THREE.Matrix4().makeScale(0.8, 1.2, 0.5).setPosition(0.3, 0.2, 0.31));
+      break;
+    case 'sidepart': // coklat pendek belah samping, disapu ke kanan (tanpa helai jatuh)
+      cap();
       k.ball(0.43, h, 0, 0.02, -0.12, 1.05, 0.9, 1.0);
-      k.ball(0.2, h, 0, 0.36, -0.05, 1.8, 0.5, 1.6);
+      k.ball(0.25, h, 0.1, 0.33, 0.14, 1.3, 0.55, 1.1);
+      k.ball(0.14, h, -0.27, 0.3, 0.12, 0.8, 0.55, 0.9);
+      k.ball(0.09, h, -0.42, 0.06, 0.0, 0.5, 1.0, 0.9);
+      k.ball(0.09, h, 0.42, 0.06, 0.0, 0.5, 1.0, 0.9);
       break;
-    case 'ponytail': // kuncir kuda tinggi + poni samping (nggak di antara mata)
-      k.ball(0.16, h, 0, 0.34, -0.36);
-      k.ball(0.13, h, 0, 0.18, -0.55, 1, 1.6, 1);
-      k.ball(0.1, h, 0, -0.05, -0.6, 1, 1.4, 1);
-      k.ball(0.16, h, -0.24, 0.26, 0.28, 1.4, 0.6, 0.7);
-      k.ball(0.04, accent, 0, 0.36, -0.46);
+    case 'bob': // bob seleher + poni samping ke satu arah, ujung sedikit melengkung
+      cap();
+      shell(k, h, r * 1.13, Math.PI * 0.74);
+      k.ball(0.2, h, -0.1, 0.3, 0.3, 1.6, 0.5, 0.7);
+      k.ball(0.07, h, -0.44, -0.33, 0.02, 0.8, 0.5, 1.4);
+      k.ball(0.07, h, 0.44, -0.33, 0.02, 0.8, 0.5, 1.4);
       break;
-    case 'messy': // pendek acak, jumputan bulat
-      for (const [x, y, z] of [[-0.22, 0.38, 0.2], [0.05, 0.45, 0.24], [0.26, 0.36, 0.18], [-0.32, 0.24, 0.0], [0.3, 0.28, -0.1], [0.0, 0.42, -0.2]])
-        k.ball(0.13, h, x, y, z, 1.1, 0.8, 1.1);
+    case 'hat': { // topi bundar hijau bintik putih + rambut pasir di samping/belakang
+      shell(k, h, r * 1.08, Math.PI * 0.66, 0, Math.PI * 0.3);
+      const green = 0x3f7d4a;
+      const tilt = new THREE.Matrix4().makeRotationX(-0.18);
+      const crownR = r * 1.1;
+      const crown = new THREE.Matrix4().makeTranslation(0, 0.1, 0).premultiply(tilt).multiply(new THREE.Matrix4().makeScale(1, 0.8, 1));
+      k.geo(new THREE.SphereGeometry(crownR, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), green, crown);
+      k.geo(new THREE.CylinderGeometry(0.6, 0.62, 0.035, 26), 0x2f6338, new THREE.Matrix4().makeTranslation(0, 0.1, 0).premultiply(tilt));
+      k.geo(new THREE.TorusGeometry(crownR * 0.99, 0.03, 6, 24), WHITE, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.15, 0).premultiply(tilt));
+      // bintik putih pipih di mahkota topi (pola sendiri, bukan belang)
+      const c = new THREE.Vector3().setFromMatrixPosition(crown);
+      for (let i = 0; i < 10; i++) {
+        const top = i >= 7;
+        const th = top ? 0.42 : 0.95;
+        const ph = (top ? (i - 7) / 3 + 0.08 : i / 7) * Math.PI * 2;
+        const p = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)).multiplyScalar(crownR + 0.004).applyMatrix4(crown);
+        const m = new THREE.Matrix4().lookAt(p, c, new THREE.Vector3(0, 1, 0)).setPosition(p);
+        k.geo(new THREE.CircleGeometry(0.045, 10), WHITE, m);
+      }
       break;
-    case 'beanie': // kupluk rajut mustard + rambut pasir di samping
-      k.ball(0.12, h, -0.36, -0.02, 0.12, 0.8, 1.2, 1);
-      k.ball(0.12, h, 0.36, -0.02, 0.12, 0.8, 1.2, 1);
-      k.geo(new THREE.SphereGeometry(r * 1.13, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), 0xd4a62a, new THREE.Matrix4().makeRotationX(-0.25).setPosition(0, 0.04, 0));
-      k.geo(new THREE.TorusGeometry(r * 1.06, 0.05, 6, 24), 0xb88c1c, new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.25).setPosition(0, 0.08, 0.02));
-      k.ball(0.09, 0xe8c04a, 0, 0.52, -0.1);
-      break;
-    case 'undercut': // atas tebal disapu ke satu sisi, samping tipis
-      k.ball(0.27, h, 0.08, 0.34, 0.06, 1.35, 0.6, 1.3);
-      k.ball(0.12, h, 0.3, 0.26, 0.3, 1.2, 0.6, 0.8);
-      break;
-    case 'braid': // satu kepang panjang di belakang + pensil di telinga
-      k.ball(0.42, h, 0, 0.0, -0.1, 1.05, 0.95, 1.0);
-      for (let i = 0; i < 6; i++) k.ball(0.09 - i * 0.006, h, 0.05 * Math.sin(i), -0.25 - i * 0.15, -0.42 + i * 0.02);
-      k.ball(0.05, accent, 0.0, -1.1, -0.32);
-      k.geo(new THREE.CylinderGeometry(0.018, 0.018, 0.32, 6), 0xf2c230, new THREE.Matrix4().makeRotationZ(1.2).setPosition(0.42, 0.06, 0.02));
-      k.geo(new THREE.ConeGeometry(0.018, 0.05, 6), 0x3b2a1e, new THREE.Matrix4().makeRotationZ(1.2 - Math.PI).setPosition(0.27, -0.0, 0.02));
-      break;
+    }
   }
 }
 
@@ -176,24 +227,68 @@ function face(k: Kit, look: Look) {
 
 function accessory(k: Kit, role: RoleId, accent: number) {
   switch (role) {
-    case 'aizen': // dasi ungu
-      k.box(0.08, 0.06, 0.02, accent, 0, 0.8, 0.27);
-      k.geo(new THREE.ConeGeometry(0.06, 0.26, 4), accent, new THREE.Matrix4().makeRotationX(Math.PI).setPosition(0, 0.64, 0.27));
-      break;
-    case 'rukia': // syal tipis
-      k.geo(new THREE.TorusGeometry(0.21, 0.04, 6, 18), accent, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.84, 0));
-      k.box(0.07, 0.22, 0.03, accent, 0.1, 0.7, 0.24);
+    case 'aizen': // dasi ungu di kerah putih
+      k.box(0.07, 0.05, 0.02, accent, 0, 0.8, 0.255);
+      k.geo(new THREE.ConeGeometry(0.05, 0.22, 4), accent, new THREE.Matrix4().makeRotationX(Math.PI).setPosition(0, 0.66, 0.262));
       break;
     case 'ichigo': // headphone di leher
       k.geo(new THREE.TorusGeometry(0.22, 0.025, 6, 18, Math.PI), 0x2b2e36, new THREE.Matrix4().makeRotationX(Math.PI / 2 + 0.3).setPosition(0, 0.86, 0.02));
       k.ball(0.08, accent, -0.22, 0.84, 0.04, 0.6, 1, 1);
       k.ball(0.08, accent, 0.22, 0.84, 0.04, 0.6, 1, 1);
       break;
-    case 'ulqiorra': // earbud putih (dipasang di kepala)
+    case 'inoue': // pita kuning di kerah
+      k.ball(0.06, accent, -0.07, 0.8, 0.22, 1.2, 0.8, 0.6);
+      k.ball(0.06, accent, 0.07, 0.8, 0.22, 1.2, 0.8, 0.6);
+      k.ball(0.035, accent, 0, 0.8, 0.25);
       break;
     default:
       break;
   }
+}
+
+/** Atasan: badan + kerah/lis sesuai jenis, sabuk, badge logo dino. */
+function torso(k: Kit, look: Look) {
+  k.geo(new THREE.CapsuleGeometry(0.27, 0.28, 6, 14), look.main, new THREE.Matrix4().makeTranslation(0, 0.55, 0));
+  const band = (color: number, w: number) => {
+    // kerah silang bentuk V: dari bahu ketemu di tengah dada
+    for (const side of [-1, 1]) {
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.075, 0.71, 0.245),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.35, 0, -side * 0.5)),
+        new THREE.Vector3(1, 1, 1),
+      );
+      k.geo(new THREE.BoxGeometry(w, 0.34, 0.04), color, m);
+    }
+  };
+  switch (look.top) {
+    case 'kimono':
+      k.geo(new THREE.ConeGeometry(0.1, 0.26, 3), look.inner, new THREE.Matrix4().makeRotationX(Math.PI).scale(new THREE.Vector3(1, 1, 0.3)).setPosition(0, 0.72, 0.25));
+      band(look.inner, 0.06);
+      k.geo(new THREE.CylinderGeometry(0.285, 0.29, 0.1, 18), look.belt, new THREE.Matrix4().makeTranslation(0, 0.4, 0)); // obi
+      break;
+    case 'coat':
+      k.geo(new THREE.ConeGeometry(0.11, 0.3, 3), look.inner, new THREE.Matrix4().makeRotationX(Math.PI).scale(new THREE.Vector3(1, 1, 0.3)).setPosition(0, 0.71, 0.25));
+      band(look.inner, 0.05);
+      // ekor mantel panjang (baju terusan) + lis putih di ujung
+      k.geo(new THREE.CylinderGeometry(0.275, 0.33, 0.26, 18), look.main, new THREE.Matrix4().makeTranslation(0, 0.3, 0));
+      k.geo(new THREE.TorusGeometry(0.33, 0.022, 6, 22), look.belt, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.17, 0));
+      k.box(0.03, 0.4, 0.02, look.inner, 0, 0.36, 0.285); // lis depan
+      break;
+    case 'blouse':
+      k.ball(0.12, look.inner, -0.09, 0.82, 0.15, 1, 0.45, 0.8); // kerah bulat
+      k.ball(0.12, look.inner, 0.09, 0.82, 0.15, 1, 0.45, 0.8);
+      k.box(0.025, 0.3, 0.02, look.inner, 0, 0.58, 0.268);
+      break;
+    case 'highcollar':
+      k.cyl(0.17, 0.2, 0.16, look.main, 0, 0.87, 0, 16); // kerah tinggi
+      k.box(0.025, 0.46, 0.02, look.inner, 0, 0.58, 0.268); // resleting tengah
+      k.geo(new THREE.TorusGeometry(0.27, 0.02, 6, 20), look.inner, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.34, 0));
+      break;
+  }
+  // badge logo dino kecil (identitas tim) di dada kiri
+  k.geo(new THREE.CircleGeometry(0.055, 14), 0xffd23f, new THREE.Matrix4().makeTranslation(-0.17, 0.58, 0.268));
+  k.ball(0.024, 0x3c9a3c, -0.173, 0.573, 0.272, 1.3, 0.8, 0.3);
+  k.ball(0.013, 0x3c9a3c, -0.15, 0.597, 0.272);
 }
 
 /** Properti peran (dipegang tangan kanan saat review). */
@@ -294,17 +389,11 @@ export function createChibi(role: RoleId): Chibi {
   const rig = new THREE.Bone();
   body.add(rig);
 
-  // badan: jaket hitam + lis aksen + logo dino
+  // badan: atasan per role + bawahan bagian pinggang (hakama/rok) + aksesori
   r.part(rig, (k) => {
-    k.geo(new THREE.CapsuleGeometry(0.27, 0.28, 6, 14), JACKET, new THREE.Matrix4().makeTranslation(0, 0.55, 0));
-    k.box(0.03, 0.42, 0.02, accent, 0, 0.55, 0.27); // resleting
-    k.geo(new THREE.TorusGeometry(0.27, 0.03, 6, 20), accent, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.33, 0)); // lis bawah
-    k.geo(new THREE.TorusGeometry(0.17, 0.035, 6, 16), accent, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.84, 0)); // kerah
-    k.ball(0.17, 0xf2f2f2, 0, 0.78, 0.1, 1, 0.5, 0.8); // kaos dalam
-    // logo dino di dada kiri
-    k.geo(new THREE.CircleGeometry(0.08, 14), 0xffd23f, new THREE.Matrix4().makeTranslation(-0.13, 0.64, 0.268));
-    k.ball(0.035, 0x3c9a3c, -0.135, 0.63, 0.272, 1.3, 0.8, 0.3);
-    k.ball(0.018, 0x3c9a3c, -0.1, 0.665, 0.272);
+    torso(k, look);
+    if (look.bottom === 'hakama') k.cyl(0.29, 0.31, 0.12, look.legs, 0, 0.32, 0, 18);
+    if (look.bottom === 'skirt') k.cyl(0.275, 0.31, 0.16, look.legs, 0, 0.36, 0, 18);
     accessory(k, role, accent);
   });
 
@@ -316,21 +405,24 @@ export function createChibi(role: RoleId): Chibi {
     k.ball(0.07, look.skin, -HEAD_R + 0.02, -0.04, 0, 0.6, 1, 0.8); // telinga
     k.ball(0.07, look.skin, HEAD_R - 0.02, -0.04, 0, 0.6, 1, 0.8);
     if (role === 'ulqiorra') {
-      k.ball(0.035, 0xffffff, -HEAD_R + 0.0, -0.06, 0.04);
-      k.ball(0.035, 0xffffff, HEAD_R - 0.0, -0.06, 0.04);
+      k.ball(0.035, 0xffffff, -HEAD_R - 0.03, -0.06, 0.04); // earbud
+      k.ball(0.035, 0xffffff, HEAD_R + 0.03, -0.06, 0.04);
     }
     hair(k, look, accent);
   });
   r.part(head, (k) => face(k, look), false);
 
+  const wide = look.top === 'kimono' || look.top === 'coat';
   const arms: THREE.Bone[] = [];
   for (const side of [-1, 1]) {
     const shoulder = new THREE.Bone();
     shoulder.position.set(0.31 * side, 0.74, 0);
     rig.add(shoulder);
     r.part(shoulder, (k) => {
-      k.geo(new THREE.CapsuleGeometry(0.075, 0.22, 4, 8), JACKET, new THREE.Matrix4().makeTranslation(0, -0.16, 0));
-      k.geo(new THREE.TorusGeometry(0.075, 0.02, 4, 10), accent, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.28, 0));
+      if (wide) k.geo(new THREE.CylinderGeometry(0.08, 0.115, 0.3, 10), look.main, new THREE.Matrix4().makeTranslation(0, -0.15, 0));
+      else k.geo(new THREE.CapsuleGeometry(0.075, 0.22, 4, 8), look.main, new THREE.Matrix4().makeTranslation(0, -0.16, 0));
+      const cuffR = wide ? 0.105 : 0.075;
+      k.geo(new THREE.TorusGeometry(cuffR, 0.02, 4, 12), look.top === 'kimono' ? look.inner : look.belt, new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.29, 0));
       k.ball(0.075, look.skin, 0, -0.34, 0);
     });
     arms.push(shoulder);
@@ -349,9 +441,11 @@ export function createChibi(role: RoleId): Chibi {
     hip.position.set(0.12 * side, 0.3, 0);
     rig.add(hip);
     r.part(hip, (k) => {
-      k.geo(new THREE.CapsuleGeometry(0.085, 0.14, 4, 8), PANTS, new THREE.Matrix4().makeTranslation(0, -0.12, 0));
-      k.ball(0.095, 0xfafafa, 0, -0.26, 0.04, 1, 0.6, 1.4);
-      k.box(0.12, 0.03, 0.16, accent, 0, -0.3, 0.04);
+      if (look.bottom === 'pants') k.geo(new THREE.CapsuleGeometry(0.085, 0.14, 4, 8), look.legs, new THREE.Matrix4().makeTranslation(0, -0.12, 0));
+      else if (look.bottom === 'hakama') k.cyl(0.11, 0.15, 0.26, look.legs, 0, -0.1, 0, 12);
+      else k.cyl(0.13, 0.17, 0.26, look.legs, side * -0.02, -0.1, 0, 12);
+      k.ball(0.095, look.shoes, 0, -0.26, 0.04, 1, 0.6, 1.4);
+      k.box(0.12, 0.03, 0.16, look.top === 'kimono' ? 0x3b2a1e : accent, 0, -0.3, 0.04); // sol (sandal kayu buat kimono)
     });
     legs.push(hip);
   }
