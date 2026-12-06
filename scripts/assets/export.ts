@@ -157,5 +157,32 @@ async function run(): Promise<Record<string, string>> {
   return out;
 }
 
+/** Ikon app: Bronto di lingkaran hijau, dirender ke PNG. */
+function renderIcon(size: number): string {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+  renderer.setSize(size, size);
+  renderer.setClearColor(0x2f7d32);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6a8f3a, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+  sun.position.set(3, 6, 4);
+  scene.add(sun);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshBasicMaterial({ color: 0x8fd3ff }));
+  disc.position.set(0, 1.4, -2);
+  scene.add(disc);
+  const d = createDino('bronto');
+  d.animate(0, base);
+  d.group.rotation.y = Math.PI * 0.72; // 3/4 dari samping, kepala ke kanan
+  scene.add(d.group);
+  const cam = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
+  cam.position.set(0, 1.6, 7);
+  cam.lookAt(0, 1.2, 0);
+  renderer.render(scene, cam);
+  const url = renderer.domElement.toDataURL('image/png');
+  renderer.dispose();
+  return url.split(',')[1];
+}
+
+(window as unknown as { exportIcons: () => Record<string, string> }).exportIcons = () => ({ 'icon-192.png': renderIcon(192), 'icon-512.png': renderIcon(512) });
 (window as unknown as { exportAssets: typeof run }).exportAssets = run;
 (window as unknown as { exportReady: boolean }).exportReady = true;

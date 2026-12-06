@@ -98,7 +98,8 @@ function buildStrip(theme: Theme): THREE.Object3D {
 }
 
 /** Dekor pinggir jalur (InstancedMesh per bagian, di-recycle) + strip sungai/lumpur/rawa. */
-export function createDecor(scene: THREE.Scene, theme: Theme): Decor {
+/** density < 1 (tier low): baris dekor lebih sedikit, jarak lebih lebar (panjang loop tetap). */
+export function createDecor(scene: THREE.Scene, theme: Theme, density = 1): Decor {
   const root = new THREE.Group();
   scene.add(root);
   const rnd = createRng(7);
@@ -121,8 +122,10 @@ export function createDecor(scene: THREE.Scene, theme: Theme): Decor {
         });
       }
   };
-  addSlots(NEAR_ROWS, NEAR_SPACING, false);
-  addSlots(FAR_ROWS, FAR_SPACING, true);
+  const nearRows = Math.max(1, Math.round(NEAR_ROWS * density));
+  const farRows = Math.max(1, Math.round(FAR_ROWS * density));
+  addSlots(nearRows, (NEAR_ROWS * NEAR_SPACING) / nearRows, false);
+  addSlots(farRows, (FAR_ROWS * FAR_SPACING) / farRows, true);
 
   // Satu InstancedMesh per bagian per tipe.
   const meshes: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[][] = theme.decor.map((t, ti) =>

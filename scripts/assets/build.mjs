@@ -19,6 +19,12 @@ try {
     writeFileSync(`${OUT}/${name}`, Buffer.from(data, 'base64'));
     console.log('wrote', name);
   }
+  mkdirSync('public/icons', { recursive: true });
+  const icons = await page.evaluate(() => window.exportIcons());
+  for (const [name, data] of Object.entries(icons)) {
+    writeFileSync(`public/icons/${name}`, Buffer.from(data, 'base64'));
+    console.log('wrote icons/' + name);
+  }
 } finally {
   await browser.close();
   await server.close();

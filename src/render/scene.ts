@@ -15,6 +15,7 @@ import { createObstacleView } from './obstacles';
 import { createDecor } from './decor';
 import { createEggView } from './eggs';
 import { THEMES, type Theme, type ThemeId } from './themes';
+import { TIERS, type Tier } from './quality';
 
 const TRACK_WIDTH = 6.6;
 const GROUND_LEN = 140;
@@ -116,6 +117,8 @@ export interface SceneView {
   memory(): { geometries: number; textures: number };
   /** Aset glTF baru selesai dimuat: bangun ulang dino, skin & telur. */
   assetsReady(): void;
+  /** Terapkan tier kualitas (pixel ratio, dekor, meteor, debu). */
+  setTier(tier: Tier): void;
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneView {
@@ -151,7 +154,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   track.position.set(0, 0, -GROUND_LEN / 2 + 10);
   scene.add(track);
 
-  let decor = createDecor(scene, theme);
+  let tier: Tier = 'high';
+  let decor = createDecor(scene, theme, TIERS[tier].decor);
 
   const finish = buildFinish();
   scene.add(finish);
@@ -230,7 +234,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       if (id === theme.id && !force) return;
       theme = THEMES[id];
       decor.dispose();
-      decor = createDecor(scene, theme);
+      decor = createDecor(scene, theme, TIERS[tier].decor);
       obstacles.dispose();
       obstacles = createObstacleView(scene, skinsFor(theme));
       stripes.dispose();
@@ -242,6 +246,19 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       fog.near = theme.fogNear;
       fog.far = theme.fogFar;
       danger.setBase(theme.sky, theme.fog);
+    },
+    setTier(t) {
+      const prevDecor = TIERS[tier].decor;
+      tier = t;
+      const spec = TIERS[t];
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, spec.pixelRatioCap));
+      resize();
+      danger.setMaxMeteors(spec.meteors);
+      dust.setLimit(spec.puffs);
+      if (spec.decor !== prevDecor) {
+        decor.dispose();
+        decor = createDecor(scene, theme, spec.decor);
+      }
     },
     assetsReady() {
       const egg = getAsset(EGG_FILE);

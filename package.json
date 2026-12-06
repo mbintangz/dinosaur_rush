@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "ci": "npm run lint && npm run typecheck && npm test && npm run build",
     "assets:build": "node scripts/assets/build.mjs",
-    "assets:check": "node scripts/assets/check.mts"
+    "assets:check": "node scripts/assets/check.mts",
+    "size": "node scripts/size.mjs"
   },
   "repository": {
     "type": "git",

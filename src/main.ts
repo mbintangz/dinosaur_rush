@@ -22,6 +22,7 @@ import type { ThemeId } from './render/themes';
 import { createAudio } from './audio/engine';
 import type { SfxId } from './audio/sfx';
 import { countdownValue } from './logic/game';
+import { createFpsSampler, nextTier, type Tier } from './render/quality';
 
 // Param debug (khusus tes): ?len=100 stage pendek, ?seed=42 track tetap, ?fps=1 tampilkan FPS.
 const params = new URLSearchParams(location.search);
@@ -137,6 +138,13 @@ function soundToggles(): HTMLElement {
   return row;
 }
 
+// Tier kualitas: 'auto' ukur FPS 3 dtk pertama tiap run (setelah 3-2-1), cuma turun, diingat di save.
+const q = save.settings.quality;
+let tier: Tier = q === 'auto' ? (save.settings.tier ?? 'high') : q;
+view.setTier(tier);
+const fpsSampler = createFpsSampler(3);
+let sampling = false;
+
 const newSeed = () => fixedSeed ?? Math.floor(Math.random() * 2 ** 31);
 let state: GameState = setPaused(createGame(newSeed(), debugLen, dino, stage), true);
 let started = false;
@@ -162,6 +170,8 @@ function startRun(withCountdown: boolean) {
   audio.setDanger(false);
   audio.duck(false);
   audio.playMusic(stage === 'tutorial' ? 'land' : STAGES[stage].theme);
+  fpsSampler.reset();
+  sampling = save.settings.quality === 'auto' && tier !== 'low';
 }
 
 function denseEggs(obs: readonly Obstacle[], length: number): Egg[] {
@@ -380,7 +390,22 @@ function finishStage(st: MissionStage) {
 
 function frame(now: number) {
   // Substep: di FPS rendah game tetap jalan dengan kecepatan asli (maks 4 x maxDt per frame).
-  const frameDt = Math.min((now - last) / 1000, CONFIG.maxDt * CONFIG.maxSubsteps);
+  const rawDt = (now - last) / 1000;
+  const frameDt = Math.min(rawDt, CONFIG.maxDt * CONFIG.maxSubsteps);
+  if (sampling && state.status === 'running') {
+    fpsSampler.add(rawDt);
+    const avg = fpsSampler.avg();
+    if (avg !== null) {
+      sampling = false;
+      const next = nextTier(tier, avg);
+      if (next !== tier) {
+        tier = next;
+        view.setTier(tier);
+        saveSettings({ tier });
+        console.info(`[quality] rata-rata ${avg.toFixed(0)} fps -> tier ${tier}`);
+      }
+    }
+  }
   last = now;
 
   let commands = input.drain();
