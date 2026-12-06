@@ -40,3 +40,8 @@ OFFICE_PLAN=docs/superpowers/plans/<plan-sprint-baru>.md scripts/office-status.s
 ## Batas data
 - Status & progress sprint: dibaca tiap 60 dtk dari raw.githubusercontent.com (bisa telat sampai ~1 menit).
 - PR open, CI, dan jurnal GitHub: dari GitHub API publik tanpa token yang limitnya 60 request/jam per IP, jadi cuma diambil tiap 5 menit. Kalau kena limit, muncul badge "data tertunda" dan refresh mundur ke 5 menit.
+
+## Relay realtime (Firebase)
+- Tiap push `status.json` ke `office-status` menjalankan `.github/workflows/office-relay.yml`, yang menyalin file itu ke Firebase RTDB `/office/status` (≈15–40 dtk).
+- GitHub menjalankan workflow push dari file di branch yang di-push, jadi `office-relay.yml` juga harus ada di branch `office-status`. Kalau workflow di `development` berubah, salin juga ke `office-status`.
+- Secret `FIREBASE_DB_SECRET` cuma lewat env Action; log cuma `relay ok HTTP <kode>`. URL database publik (fallback di workflow kalau variable `FIREBASE_DB_URL` kosong).
