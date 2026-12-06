@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { classifyGesture, keyToCommand } from '../../src/input/gestures';
+import { classifyGesture, createGestureTracker, HOLD_MIN_MS, keyToCommand } from '../../src/input/gestures';
 
 const T = (x: number, y: number, t: number) => ({ x, y, t });
 
@@ -10,11 +10,35 @@ test('swipes', () => {
   expect(classifyGesture(T(100, 100, 0), T(95, 170, 120))).toBe('duck');
 });
 
-test('tap = ba, hold = sa, in-between = null', () => {
+test('tap < 350 ms = ba, ≥ 350 ms = sa, no dead zone (QA S2–5 M3)', () => {
   expect(classifyGesture(T(0, 0, 0), T(3, 3, 100))).toBe('ba');
-  expect(classifyGesture(T(0, 0, 0), T(3, 3, 500))).toBe('sa');
-  expect(classifyGesture(T(0, 0, 0), T(20, 0, 300))).toBeNull();
-  expect(classifyGesture(T(0, 0, 0), T(3, 3, 300))).toBeNull();
+  expect(classifyGesture(T(0, 0, 0), T(3, 3, 300))).toBe('ba');
+  expect(classifyGesture(T(0, 0, 0), T(20, 0, 300))).toBe('ba');
+  expect(classifyGesture(T(0, 0, 0), T(3, 3, 350))).toBe('sa');
+  expect(classifyGesture(T(0, 0, 0), T(25, 5, 500))).toBe('sa');
+});
+
+test('tracker fires sa while still holding, release then does nothing', () => {
+  const g = createGestureTracker();
+  g.down(T(0, 0, 0));
+  expect(g.tick(200)).toBeNull();
+  expect(g.holdProgress(50)).toBeNull();
+  expect(g.holdProgress(175)).toBeCloseTo(0.5);
+  expect(g.tick(HOLD_MIN_MS)).toBe('sa');
+  expect(g.tick(600)).toBeNull();
+  expect(g.holdProgress(600)).toBeNull();
+  expect(g.up(T(0, 0, 900))).toBeNull();
+});
+
+test('tracker: tap on release, swipe on move, one action per touch', () => {
+  const g = createGestureTracker();
+  g.down(T(0, 0, 0));
+  expect(g.up(T(2, 2, 340))).toBe('ba');
+  g.down(T(0, 0, 1000));
+  expect(g.move(T(40, 0, 1050))).toBe('right');
+  expect(g.move(T(80, 0, 1060))).toBeNull();
+  expect(g.tick(1500)).toBeNull();
+  expect(g.up(T(80, 0, 1600))).toBeNull();
 });
 
 test('keys', () => {

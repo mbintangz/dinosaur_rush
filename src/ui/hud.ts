@@ -130,6 +130,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       meter.classList.add('denied');
     },
     showOverlay({ title, subtitle, button, onPress, alt, extra }) {
+      overlay.classList.remove('results');
       overlay.innerHTML = '';
       const h = document.createElement('h1');
       h.textContent = title;
@@ -161,7 +162,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       overlay.classList.add('show');
     },
     hideOverlay() {
-      overlay.classList.remove('show');
+      overlay.classList.remove('show', 'results');
       overlay.innerHTML = '';
     },
   };

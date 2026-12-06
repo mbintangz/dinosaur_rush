@@ -77,7 +77,7 @@ export function createResults(root: HTMLElement) {
       again.addEventListener('click', p.onReplay, { once: true });
       row.append(next, again);
       root.append(row);
-      root.classList.add('show');
+      root.classList.add('show', 'results');
     },
   };
 }

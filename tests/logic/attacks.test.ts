@@ -28,9 +28,26 @@ test('trex headbutt breaks rock 2 units ahead, +20 meter, no hit', () => {
   expect(runFor(r.state, 0.5).state.player.hearts).toBe(3);
 });
 
-test('headbutt only strikes once (rock entering reach later is not broken)', () => {
-  const r = runFor(game('trex', [{ id: 1, lane: 1, z: 4.5, kind: 'rock' }]), 0.3, ['ba']);
-  expect(r.state.brokenIds.has(1)).toBe(false);
+test('headbutt stays active 0.35 s: rock entering 5 u reach later is broken', () => {
+  const r = runFor(game('trex', [{ id: 1, lane: 1, z: 7.5, kind: 'rock' }]), 0.34, ['ba']);
+  expect(r.state.brokenIds.has(1)).toBe(true);
+});
+
+test('headbutt ignores rocks closer than 0.5 u and past 5 u reach after it ends', () => {
+  expect(runFor(game('trex', [{ id: 1, lane: 1, z: 0.3, kind: 'rock' }]), 0.05, ['ba']).state.brokenIds.has(1)).toBe(false);
+  expect(runFor(game('trex', [{ id: 1, lane: 1, z: 9, kind: 'rock' }]), 0.5, ['ba']).state.brokenIds.has(1)).toBe(false);
+});
+
+test('headbutt effective tap window ≥ 0.7 s at speed 10 (QA S2–5 M2)', () => {
+  // geser waktu tap tiap 0.01 dtk; hitung rentang tap yang mecahin batu di z=10
+  let ok = 0;
+  for (let t = 0; t < 1.2; t += 0.01) {
+    let s = game('trex', [{ id: 1, lane: 1, z: 10, kind: 'rock' }]);
+    s = { ...s, distance: t * 10 };
+    const r = runFor(s, 0.4, ['ba']);
+    if (r.state.brokenIds.has(1)) ok++;
+  }
+  expect(ok * 0.01).toBeGreaterThanOrEqual(0.7);
 });
 
 test('ba cannot break block', () => {

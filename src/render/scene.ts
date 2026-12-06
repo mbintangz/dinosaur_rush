@@ -297,7 +297,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       });
 
       // jejak debu saat dash / guling
-      const dashing = atk && atk.def.strikes === 'continuous' && atk.def.lanes === 'self';
+      const dashing = atk && atk.def.speedFactor > 1;
       dustT -= dt;
       if (dashing && dt > 0 && dustT <= 0) {
         fx.dust(dinoX, dinoY, 0);
@@ -315,7 +315,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       decor.update(s.distance);
 
       finish.position.z = -(s.stageLength - s.distance);
-      finish.visible = s.stageLength - s.distance < 80;
+      // QA S2–5 L5: gerbang disembunyiin pas layar hasil
+      finish.visible = s.status !== 'finished' && s.stageLength - s.distance < 80;
 
       obstacles.sync(s.obstacles, s.distance, s.brokenIds);
       eggView.sync(s.eggs, s.collected, s.distance, clock);

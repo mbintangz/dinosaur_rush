@@ -11,6 +11,8 @@ export interface AttackDef {
   readonly lanes: 'self' | 'self+adjacent';
   /** Jangkauan ke depan (unit) dari posisi dino. */
   readonly reachAhead: number;
+  /** Jarak minimum ke depan supaya kena (default 0). */
+  readonly reachMin?: number;
   readonly breaks: 'rock' | 'all';
   /** Momen serangan kena (detik sejak mulai), atau 'continuous' = selama aktif. */
   readonly strikes: readonly number[] | 'continuous';
@@ -50,7 +52,8 @@ export const DINOS: Record<DinoId, DinoDef> = {
     name: 'T-Rex',
     baName: 'Sundul',
     saName: 'Gigit x2',
-    ba: { duration: 0.35, cooldown: 1.0, speedFactor: 1, invulnerable: false, lanes: 'self', reachAhead: 3, breaks: 'rock', strikes: [0] },
+    // QA S2–5 M2: aktif terus 0,35 dtk, jangkauan 0,5–5 u → jendela efektif ≈0,8 dtk di speed 10.
+    ba: { duration: 0.35, cooldown: 1.0, speedFactor: 1, invulnerable: false, lanes: 'self', reachAhead: 5, reachMin: 0.5, breaks: 'rock', strikes: 'continuous' },
     sa: { duration: 0.8, cooldown: 0, speedFactor: 1, invulnerable: true, lanes: 'self', reachAhead: 4, breaks: 'all', strikes: [0, 0.4] },
   },
   stego: {

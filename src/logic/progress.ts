@@ -11,6 +11,9 @@ export interface KV {
 
 export const SAVE_KEY = 'dr.save.v1';
 export const CORRUPT_KEY = 'dr.save.corrupt';
+/** QA S2–5 L3: backup save rusak 3 slot (CORRUPT_KEY = terbaru, lalu `.1`, `.2`), isi JSON {at, raw}. */
+export const CORRUPT_SLOTS = 3;
+export const corruptKey = (i: number): string => (i === 0 ? CORRUPT_KEY : `${CORRUPT_KEY}.${i}`);
 const OLD_DINO_KEY = 'dr.dino';
 const OLD_TUTORIAL_KEY = 'dr.tutorialDone';
 
@@ -92,7 +95,7 @@ function parseSave(raw: string): SaveV1 | null {
 }
 
 /** Baca save; migrasi key lama S2/S4; JSON rusak -> backup ke dr.save.corrupt lalu mulai baru. */
-export function loadSave(kv: KV): SaveV1 {
+export function loadSave(kv: KV, now: () => string = () => new Date().toISOString()): SaveV1 {
   const raw = kv.get(SAVE_KEY);
   let save: SaveV1;
   if (raw === null) {
@@ -107,13 +110,33 @@ export function loadSave(kv: KV): SaveV1 {
   }
   const parsed = parseSave(raw);
   if (parsed) return parsed;
-  kv.set(CORRUPT_KEY, raw);
+  // QA S2–5 L2: save dari versi game yang lebih baru jangan ditimpa (baca-saja, minta update)
+  if (isNewerSave(raw)) return freshSave();
+  for (let i = CORRUPT_SLOTS - 1; i > 0; i--) {
+    const prev = kv.get(corruptKey(i - 1));
+    if (prev !== null) kv.set(corruptKey(i), prev);
+  }
+  kv.set(CORRUPT_KEY, JSON.stringify({ at: now(), raw }));
   save = freshSave();
   writeSave(kv, save);
   return save;
 }
 
+function isNewerSave(raw: string | null): boolean {
+  if (raw === null) return false;
+  try {
+    const d: unknown = JSON.parse(raw);
+    return isObj(d) && typeof d.version === 'number' && Number.isFinite(d.version) && d.version > 1;
+  } catch {
+    return false;
+  }
+}
+
+/** Save di perangkat ini dibuat game versi lebih baru: game jalan baca-saja, tampilkan "Update game dulu ya". */
+export const saveIsNewer = (kv: KV): boolean => isNewerSave(kv.get(SAVE_KEY));
+
 export function writeSave(kv: KV, s: SaveV1): void {
+  if (saveIsNewer(kv)) return;
   kv.set(SAVE_KEY, JSON.stringify(s));
 }
 
