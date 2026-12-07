@@ -175,7 +175,7 @@ export function startCountdown(s: GameState): GameState {
 }
 
 /** Angka yang ditampilkan (3, 2, 1), atau null kalau bukan hitung mundur. */
-export function countdownValue(s: GameState): number | null {
+export function countdownValue(s: { readonly status: string; readonly countdownT: number }): number | null {
   if (s.status !== 'countdown') return null;
   return Math.max(1, Math.ceil(s.countdownT / CONFIG.countdownStep - 1e-9));
 }

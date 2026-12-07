@@ -160,7 +160,7 @@ function inAttackBox(p: FreePlayer, o: FreeObstacle, reachMin: number, reachAhea
 export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: FreeGame; events: FreeEvent[] } {
   const frame = Math.min(Math.max(rawDt, 0), MAX_FRAME);
   if (s.status === 'countdown') {
-    const left = s.countdownT - Math.min(frame, CONFIG.maxDt);
+    const left = s.countdownT - frame;
     return { state: left > 0 ? { ...s, countdownT: left } : { ...s, countdownT: 0, status: 'running' }, events: [] };
   }
   if (s.status !== 'running') return { state: s, events: [] };

@@ -13,17 +13,19 @@ import type { DinoView } from '../dino';
 import { createEggView } from '../eggs';
 import { createLighting } from '../lighting';
 import { setSurfaceOffset, surface } from '../materials';
-import { createObstacleView } from '../obstacles';
 import { TIERS, type Tier } from '../quality';
 import { blobTexture, buildFinish, makeDino, skinsFor } from '../scene';
 import { THEMES, type Theme, type ThemeId } from '../themes';
 import { createVfx } from '../vfx';
 import { groundAt, stepCrossed } from '../vfxSim';
 import { buildCorridor } from './corridor';
+import { createObstacleInstances } from './obstacleInstances';
 import { cameraPose, RIG, type Pose } from './cameraRig';
 
 /** Kamera tinggi → tanah di belakang dino masih kelihatan sampai ±20 u. */
 const BEHIND = 24;
+/** Di depan dino: sampai fog tebal (jarak kamera + 28 − mundurnya kamera). Hemat draw call. */
+const AHEAD = 45;
 const GRASS = 240;
 
 export interface FreeSceneView {
@@ -81,7 +83,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   let dino: DinoView = makeDino(dinoId);
   scene.add(dino.group);
 
-  let obstacles = createObstacleView(scene, skinsFor(theme), BEHIND);
+  let obstacles = createObstacleInstances(scene, skinsFor(theme), BEHIND, AHEAD);
   const fx = createVfx(scene, theme);
   const eggView = createEggView(scene, BEHIND);
   lighting.apply();
@@ -163,7 +165,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       decor.dispose();
       decor = createDecor(scene, theme, TIERS[tier].decor, decorOpts);
       obstacles.dispose();
-      obstacles = createObstacleView(scene, skinsFor(theme), BEHIND);
+      obstacles = createObstacleInstances(scene, skinsFor(theme), BEHIND, AHEAD);
       grassMat.color.setHex(theme.ground);
       lighting.setTheme(theme);
       lighting.apply();
