@@ -1,6 +1,7 @@
+import type { FreeAction } from '../logic/free/mover';
 import type { Touch1 } from './gestures';
 
-export type FreeAction = 'jump' | 'slide' | 'ba' | 'sa';
+export type { FreeAction };
 
 export const ANALOG_RADIUS_PX = 56;
 export const ANALOG_DEADZONE = 0.15;

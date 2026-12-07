@@ -1,9 +1,10 @@
 import { CONFIG } from '../config';
 import { DINOS, type DinoId } from '../dinos';
 import { activeAttack, applyAttackCommand } from '../player';
-import type { FreeAction } from '../../input/analog';
 import { FREE } from './config';
 import type { RallyMap } from './map';
+
+export type FreeAction = 'jump' | 'slide' | 'ba' | 'sa';
 
 export interface FreePlayer {
   readonly x: number;
