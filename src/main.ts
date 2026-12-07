@@ -5,6 +5,21 @@ import { CHASER } from './logic/chaser';
 import { DINO_IDS, SA_METER_MAX, type DinoId } from './logic/dinos';
 import { dinoPortraits } from './render/preview';
 import { createScene } from './render/scene';
+import { isSoftwareRenderer, setLook, setPatterns } from './render/materials';
+
+/** Nama GPU dari context WebGL sementara (null kalau nggak bisa dibaca). */
+function glRendererName(): string | null {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
+    if (!gl) return null;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return name;
+  } catch {
+    return null;
+  }
+}
 import { createHud } from './ui/hud';
 import { createSelect } from './ui/select';
 import { createStageSelect } from './ui/stageSelect';
@@ -99,6 +114,14 @@ const KEYS: Record<TutorialStepId, string> = {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const hud = createHud(document.querySelector('#hud')!, document.querySelector('#overlay')!, document.querySelector('#countdown')!, () => pause());
+// Look (art bible v0.2): ?look=toon|lite|real buat A/B; HP yang ke-save tier low pakai 'lite'.
+{
+  const l = params.get('look');
+  // Renderer software (CI/emulator): 'lite' tanpa pola, biar nggak nge-freeze main thread. ?look= tetap menang.
+  const software = isSoftwareRenderer(glRendererName());
+  if (software && !l) setPatterns(false);
+  setLook(l === 'toon' || l === 'lite' || l === 'real' ? l : software || save.settings.quality === 'low' || (save.settings.quality === 'auto' && save.settings.tier === 'low') ? 'lite' : 'real');
+}
 const view = createScene(canvas);
 const input = createInput(canvas);
 // ?debug=1 -> window.drView buat QA (cek kebocoran GPU saat ganti tema)

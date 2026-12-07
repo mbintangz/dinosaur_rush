@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../logic/config';
 import type { Egg } from '../logic/track';
-import { toon } from './materials';
+import { surface } from './materials';
 
 const MAX = 150;
 const AHEAD = 70;
@@ -11,7 +11,7 @@ const BEHIND = 4;
 export function createEggView(scene: THREE.Scene) {
   const geo: THREE.BufferGeometry = new THREE.SphereGeometry(0.28, 12, 8);
   geo.scale(1, 1.3, 1);
-  const mat = toon(0xffc93c);
+  const mat = surface(0xffc93c, { rough: 0.3 });
   mat.emissive.setHex(0x7a4f00);
   const mesh = new THREE.InstancedMesh(geo, mat, MAX);
   mesh.count = 0;

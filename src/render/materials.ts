@@ -1,8 +1,52 @@
 import * as THREE from 'three';
+import { generateNoise, NOISE_SIZE } from './noise';
+
+// Material factory "stylized realism" (art bible v0.2 bagian 3).
+// - real: MeshStandardMaterial + pola procedural triplanar + countershade + rim (dino).
+// - lite: MeshLambertMaterial + pola yang sama (HP lemah / tier low pas boot).
+// - toon: gaya lama (MeshToonMaterial 3-step) buat A/B lewat ?look=toon.
+
+export type Look = 'real' | 'lite' | 'toon';
+export type Pattern = 'none' | 'skin' | 'scales' | 'stone' | 'bark' | 'ground';
+
+export interface SurfaceOpts {
+  /** Kekasaran PBR, default 0.8. */
+  rough?: number;
+  pattern?: Pattern;
+  /** Kuat pola 0..1, default 0.35. */
+  amp?: number;
+  /** Frekuensi pola di object-space, default 1.5. */
+  scale?: number;
+  /** Punggung gelap -> perut terang + rim light (buat makhluk). */
+  countershade?: boolean;
+}
+
+export type SurfaceMaterial = THREE.MeshStandardMaterial | THREE.MeshToonMaterial | THREE.MeshLambertMaterial;
+
+let look: Look = 'real';
+export const setLook = (l: Look) => {
+  look = l;
+};
+export const getLook = (): Look => look;
+
+let patterns = true;
+/** false = tanpa pola noise (renderer software / CI): fragment shader jauh lebih murah. */
+export const setPatterns = (on: boolean) => {
+  patterns = on;
+};
+
+/** Renderer software (SwiftShader / llvmpipe di CI & emulator) nggak kuat shader per-pixel yang berat. */
+export function isSoftwareRenderer(name: string | null | undefined): boolean {
+  return !!name && /swiftshader|llvmpipe|softpipe|software/i.test(name);
+}
+
+/** Uniform bareng semua material makhluk (rim light ikut mood wave, PR C). */
+export const mood = {
+  rimColor: { value: new THREE.Color(0xffffff) },
+  rimStrength: { value: 0.18 },
+};
 
 let gradient: THREE.DataTexture | null = null;
-
-/** Gradient 3 step untuk tampilan toon yang "chunky". Dibagi satu untuk semua material. */
 function toonGradient(): THREE.DataTexture {
   if (!gradient) {
     gradient = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
@@ -13,6 +57,142 @@ function toonGradient(): THREE.DataTexture {
   return gradient;
 }
 
-export function toon(color: THREE.ColorRepresentation): THREE.MeshToonMaterial {
-  return new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
+let noiseTex: THREE.DataTexture | null = null;
+/** Dibikin sekali per sesi (~10 ms), dipakai semua material. */
+export function noiseTexture(): THREE.DataTexture {
+  if (!noiseTex) {
+    noiseTex = new THREE.DataTexture(generateNoise(NOISE_SIZE, 7), NOISE_SIZE, NOISE_SIZE, THREE.RGBAFormat);
+    noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping;
+    noiseTex.magFilter = THREE.LinearFilter;
+    noiseTex.minFilter = THREE.LinearMipmapLinearFilter;
+    noiseTex.generateMipmaps = true;
+    noiseTex.colorSpace = THREE.NoColorSpace;
+    noiseTex.needsUpdate = true;
+  }
+  return noiseTex;
+}
+
+/** Bobot channel noise (R fbm, G voronoi, B serat, A grain) per pola. */
+const MASK: Record<Exclude<Pattern, 'none'>, [number, number, number, number]> = {
+  skin: [0.75, 0.15, 0, 0.1],
+  scales: [0.3, 0.7, 0, 0],
+  stone: [0.55, 0.35, 0, 0.1],
+  bark: [0.25, 0, 0.75, 0],
+  ground: [0.7, 0.1, 0, 0.2],
+};
+
+const VERT_HEAD = /* glsl */ `
+varying vec3 vSurfPos;
+varying vec3 vSurfNrm;
+`;
+const VERT_BODY = /* glsl */ `
+#include <begin_vertex>
+vSurfPos = position;
+vSurfNrm = objectNormal;
+#ifdef USE_INSTANCING
+vSurfPos += instanceMatrix[3].xyz;
+#endif
+`;
+const FRAG_HEAD = /* glsl */ `
+varying vec3 vSurfPos;
+varying vec3 vSurfNrm;
+uniform sampler2D uSurfNoise;
+uniform vec4 uSurfMask;
+uniform float uSurfAmp;
+uniform float uSurfScale;
+uniform vec3 uSurfOffset;
+uniform vec3 uRimColor;
+uniform float uRimStrength;
+float surfPat;
+`;
+const FRAG_COLOR = /* glsl */ `
+#include <color_fragment>
+surfPat = 0.5;
+#ifdef SURF_PATTERN
+{
+  highp vec3 bw = pow(abs(normalize(vSurfNrm)), vec3(4.0));
+  bw /= (bw.x + bw.y + bw.z + 1e-4);
+  highp vec3 sp = (vSurfPos + uSurfOffset) * uSurfScale;
+  vec4 nn = texture2D(uSurfNoise, sp.yz) * bw.x + texture2D(uSurfNoise, sp.xz) * bw.y + texture2D(uSurfNoise, sp.xy) * bw.z;
+  surfPat = dot(nn, uSurfMask);
+  diffuseColor.rgb *= mix(1.0 - uSurfAmp, 1.0 + uSurfAmp * 0.6, surfPat);
+}
+#endif
+#ifdef SURF_COUNTER
+diffuseColor.rgb *= mix(1.16, 0.86, smoothstep(-0.7, 0.9, normalize(vSurfNrm).y));
+#endif
+`;
+const FRAG_ROUGH = /* glsl */ `
+#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor * (1.15 - surfPat * 0.3), 0.04, 1.0);
+`;
+const FRAG_EMISSIVE = /* glsl */ `
+#include <emissivemap_fragment>
+#ifdef SURF_COUNTER
+{
+  float rimF = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  totalEmissiveRadiance += uRimColor * (rimF * rimF * rimF) * uRimStrength;
+}
+#endif
+`;
+
+function inject(mat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial, o: SurfaceOpts): void {
+  const pattern = o.pattern ?? 'none';
+  const defines: Record<string, string> = {};
+  if (pattern !== 'none' && patterns) defines.SURF_PATTERN = '';
+  if (o.countershade) defines.SURF_COUNTER = '';
+  if (!Object.keys(defines).length) return;
+  mat.defines = { ...(mat.defines ?? {}), ...defines };
+  const mask = pattern === 'none' ? [0, 0, 0, 0] : MASK[pattern];
+  const uniforms = {
+    uSurfNoise: { value: noiseTexture() },
+    uSurfMask: { value: new THREE.Vector4(...mask) },
+    uSurfAmp: { value: o.amp ?? 0.35 },
+    uSurfScale: { value: o.scale ?? 1.5 },
+    uSurfOffset: { value: new THREE.Vector3() },
+    uRimColor: mood.rimColor,
+    uRimStrength: mood.rimStrength,
+  };
+  mat.userData.surf = uniforms;
+  const standard = (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial === true;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', VERT_BODY);
+    let f = FRAG_HEAD + shader.fragmentShader.replace('#include <color_fragment>', FRAG_COLOR);
+    if (standard) f = f.replace('#include <roughnessmap_fragment>', FRAG_ROUGH);
+    shader.fragmentShader = f.replace('#include <emissivemap_fragment>', FRAG_EMISSIVE);
+  };
+  // Semua surface pakai onBeforeCompile yang sama; varian dibedain lewat defines (masuk cache key three).
+  mat.customProgramCacheKey = () => `dr-surface-${standard ? 's' : 'l'}`;
+}
+
+/** Default buat rintangan + dekor: pola batu halus. PR C ganti per bahan. */
+export const WORLD: SurfaceOpts = { pattern: 'stone', amp: 0.22 };
+
+/** surface() + tekstur warna (jalur, jembatan). */
+export function surfaceMap(map: THREE.Texture, opts: SurfaceOpts = {}): SurfaceMaterial {
+  const m = surface(0xffffff, opts);
+  m.map = map;
+  return m;
+}
+
+export function surface(color: THREE.ColorRepresentation, opts: SurfaceOpts = {}): SurfaceMaterial {
+  if (look === 'toon') return new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
+  if (look === 'lite') {
+    const m = new THREE.MeshLambertMaterial({ color });
+    inject(m, opts);
+    return m;
+  }
+  const m = new THREE.MeshStandardMaterial({ color, roughness: opts.rough ?? 0.8, metalness: 0 });
+  inject(m, opts);
+  return m;
+}
+
+/** Geser pola (object-space) biar tanah statis kerasa jalan. Dibungkus per periode tekstur biar presisi aman. */
+export function setSurfaceOffset(mat: THREE.Material, x: number, y: number, z: number): void {
+  const u = mat.userData.surf as { uSurfOffset: { value: THREE.Vector3 }; uSurfScale: { value: number } } | undefined;
+  if (!u) return;
+  const period = 1 / u.uSurfScale.value;
+  const w = (v: number) => v - Math.floor(v / period) * period;
+  u.uSurfOffset.value.set(w(x), w(y), w(z));
 }

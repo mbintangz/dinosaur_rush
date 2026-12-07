@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRng } from '../logic/rng';
 import { disposeObject } from './dispose';
-import { toon } from './materials';
+import { surface, surfaceMap, WORLD } from './materials';
 import type { DecorType, Theme } from './themes';
 
 const TRACK_HALF = 3.3;
@@ -61,7 +61,7 @@ function buildStrip(theme: Theme): THREE.Object3D {
   const mat =
     theme.strip === 'mud'
       ? new THREE.MeshStandardMaterial({ color: theme.stripColor, roughness: 0.25, metalness: 0.1 })
-      : toon(theme.stripColor);
+      : surface(theme.stripColor, { rough: 0.12, pattern: 'ground', amp: 0.12, scale: 0.4 });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(80, STRIP_DEPTH), mat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = -0.006;
@@ -69,11 +69,11 @@ function buildStrip(theme: Theme): THREE.Object3D {
   const rnd = createRng(theme.stripEvery);
   if (theme.strip === 'river') {
     // jembatan papan di atas jalur
-    const bridge = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_HALF * 2 + 0.4, STRIP_DEPTH), new THREE.MeshToonMaterial({ map: plankTexture() }));
+    const bridge = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_HALF * 2 + 0.4, STRIP_DEPTH), surfaceMap(plankTexture(), { rough: 0.85, pattern: 'bark', amp: 0.3 }));
     bridge.rotation.x = -Math.PI / 2;
     bridge.position.y = 0.012;
     g.add(bridge);
-    const post = toon(0x6e4724);
+    const post = surface(0x6e4724, WORLD);
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
         const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 6), post);
@@ -81,7 +81,7 @@ function buildStrip(theme: Theme): THREE.Object3D {
         g.add(p);
       }
   } else {
-    const extra = theme.strip === 'mud' ? toon(0x8a5a33) : toon(0x5fae4a);
+    const extra = theme.strip === 'mud' ? surface(0x8a5a33, WORLD) : surface(0x5fae4a, WORLD);
     for (let i = 0; i < 10; i++) {
       const side = i % 2 ? 1 : -1;
       const x = side * (TRACK_HALF + 0.8 + rnd() * 9);
@@ -130,7 +130,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1): Deco
   // Satu InstancedMesh per bagian per tipe.
   const meshes: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[][] = theme.decor.map((t, ti) =>
     t.parts.map((p) => {
-      const mesh = new THREE.InstancedMesh(p.geo(), toon(p.color), Math.max(1, counts[ti]));
+      const mesh = new THREE.InstancedMesh(p.geo(), surface(p.color, WORLD), Math.max(1, counts[ti]));
       mesh.count = counts[ti];
       mesh.frustumCulled = false; // posisi instance berubah tiap frame
       root.add(mesh);
