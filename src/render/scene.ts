@@ -48,13 +48,13 @@ function stripeTexture(t: Theme['track']): THREE.CanvasTexture {
 }
 
 /** Dino dari aset glTF kalau ada & valid, kalau nggak model kode. */
-function makeDino(id: DinoId): DinoView {
+export function makeDino(id: DinoId): DinoView {
   const a = getAsset(dinoFile(id));
   return a ? createGltfDino(a, DINO_SKIN[id]) : createDino(id);
 }
 
 /** Skin rintangan: glTF obs_<tema>_<jenis> kalau ada, kalau nggak builder kode tema itu. */
-function skinsFor(theme: Theme): Skins {
+export function skinsFor(theme: Theme): Skins {
   const out = { ...theme.skins };
   for (const kind of OBSTACLE_KINDS) {
     const a = getAsset(obstacleFile(theme.id, kind));
@@ -69,7 +69,7 @@ function skinsFor(theme: Theme): Skins {
 }
 
 /** Bayangan bulat lembut (alpha radial), 64 px. */
-function blobTexture(): THREE.DataTexture {
+export function blobTexture(): THREE.DataTexture {
   const n = 64;
   const data = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++)
@@ -86,7 +86,7 @@ function blobTexture(): THREE.DataTexture {
   return t;
 }
 
-function buildFinish(): THREE.Object3D {
+export function buildFinish(width: number = TRACK_WIDTH): THREE.Object3D {
   const g = new THREE.Group();
   const c = document.createElement('canvas');
   c.width = 128;
@@ -100,16 +100,16 @@ function buildFinish(): THREE.Object3D {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.NearestFilter;
-  const banner = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH + 0.6, 0.7, 0.15), new THREE.MeshBasicMaterial({ map: tex }));
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(width + 0.6, 0.7, 0.15), new THREE.MeshBasicMaterial({ map: tex }));
   banner.position.y = 3.3;
   g.add(banner);
-  const line = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH, 0.8), new THREE.MeshBasicMaterial({ map: tex }));
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.8), new THREE.MeshBasicMaterial({ map: tex }));
   line.rotation.x = -Math.PI / 2;
   line.position.y = 0.02;
   g.add(line);
   for (const side of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.6, 8), surface(0xff7043));
-    post.position.set(((TRACK_WIDTH + 0.6) / 2) * side, 1.8, 0);
+    post.position.set(((width + 0.6) / 2) * side, 1.8, 0);
     g.add(post);
   }
   return g;
