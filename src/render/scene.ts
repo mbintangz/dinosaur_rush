@@ -7,7 +7,8 @@ import { createDino, createGltfDino, surfacify, DINO_SKIN, type DinoView } from 
 import { getAsset } from './assets';
 import { dinoFile, EGG_FILE, obstacleFile, OBSTACLE_KINDS } from './assetContract';
 import type { Skins } from './obstacles';
-import { createFx } from './fx';
+import { createVfx } from './vfx';
+import { groundAt, stepCrossed } from './vfxSim';
 import { createDanger } from './danger';
 import { createDust } from './dust';
 import { getLook, setSurfaceOffset, surface, surfaceMap } from './materials';
@@ -247,7 +248,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   scene.add(dino.group);
 
   let obstacles = createObstacleView(scene, skinsFor(theme));
-  const fx = createFx(scene);
+  const fx = createVfx(scene, theme);
   const eggView = createEggView(scene);
   const danger = createDanger(scene, renderer, fog);
   danger.setBase(theme.sky, theme.fog);
@@ -261,6 +262,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const dust = createDust(scene);
   let lastDistance = 0;
   let dustT = 0;
+  let bridgeT = 0;
+  let wasAirborne = false;
 
   let dinoX: number = CONFIG.laneX[1];
   let dinoY = 0;
@@ -291,7 +294,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       shakeT = Math.max(shakeT, 0.08);
     },
     eggAt(lane, z, distance) {
-      fx.dust(CONFIG.laneX[lane], 0.6, -(z - distance));
+      fx.egg(CONFIG.laneX[lane], 0.6, -(z - distance));
     },
     setDino(id, force = false) {
       if (id === dinoId && !force) return;
@@ -342,6 +345,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       danger.setBase(theme.sky, theme.fog);
       applyMood();
       ambient.setTheme(theme.id);
+      fx.setTheme(theme);
     },
     setTier(t) {
       const prevDecor = TIERS[tier].decor;
@@ -352,6 +356,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       danger.setMaxMeteors(spec.meteors);
       dust.setLimit(spec.puffs);
       ambient.setDensity(DENSITY[t]);
+      fx.setLimit(spec.vfx);
       if (spec.decor !== prevDecor) {
         decor.dispose();
         decor = createDecor(scene, theme, spec.decor);
@@ -403,13 +408,25 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         attackT: atk ? atk.t : 0,
       });
 
-      // jejak debu saat dash / guling
+      // VFX: langkah, mendarat, jejak dash/guling, percikan strip
+      const ground = groundAt(s.distance, theme.stripEvery, theme.strip);
+      const airborne = isAirborne(p);
+      const runningNow = s.status === 'running' && dt > 0;
       const dashing = atk && atk.def.speedFactor > 1;
       dustT -= dt;
-      if (dashing && dt > 0 && dustT <= 0) {
-        fx.dust(dinoX, dinoY, 0);
-        dustT = 0.05;
+      bridgeT -= dt;
+      if (runningNow) {
+        if (wasAirborne && !airborne) fx.land(dinoX, ground);
+        else if (dashing && !airborne && dustT <= 0) {
+          fx.trail(dinoX, dinoY, ground);
+          dustT = 0.06;
+        } else if (!airborne && !dashing && stepCrossed(clock - dt, clock)) fx.footstep(dinoX, ground);
+        if (ground === 'bridge' && bridgeT <= 0) {
+          fx.bridge(dinoX);
+          bridgeT = 0.12;
+        }
       }
+      wasAirborne = airborne;
       const worldSpeed = dt > 0 ? Math.max(0, s.distance - lastDistance) / dt : 0;
       lastDistance = s.distance;
       fx.update(dt, worldSpeed);

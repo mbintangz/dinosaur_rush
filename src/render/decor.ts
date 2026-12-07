@@ -64,7 +64,8 @@ function buildStrip(theme: Theme): THREE.Object3D {
       : surface(theme.stripColor, { rough: 0.12, pattern: 'ground', amp: 0.12, scale: 0.4 });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(80, STRIP_DEPTH), mat);
   water.rotation.x = -Math.PI / 2;
-  water.position.y = -0.006;
+  // sungai di bawah jalur (ada jembatan); lumpur & rawa nutup jalur biar dino beneran nyebur
+  water.position.y = theme.strip === 'river' ? -0.006 : 0.015;
   g.add(water);
   const rnd = createRng(theme.stripEvery);
   if (theme.strip === 'river') {
