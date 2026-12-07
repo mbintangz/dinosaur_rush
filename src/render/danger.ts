@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon } from './materials';
+import { surface, WORLD } from './materials';
 
 const SKY_DANGER = new THREE.Color(0xff6a3d);
 const FOG_DANGER = new THREE.Color(0xc2452d);
@@ -27,7 +27,7 @@ export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, 
   const baseSky = new THREE.Color(0x8fd3ff);
   const baseFog = new THREE.Color(0x8fd3ff);
 
-  const rockMat = toon(0x5a4036);
+  const rockMat = surface(0x5a4036, WORLD);
   const fireMat = new THREE.MeshBasicMaterial({ color: 0xffb03a, transparent: true, opacity: 0.85 });
   const meteors = Array.from({ length: METEORS }, () => {
     const g = new THREE.Group();

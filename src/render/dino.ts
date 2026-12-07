@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { DinoId } from '../logic/dinos';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { toon } from './materials';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { surface, type SurfaceMaterial, type SurfaceOpts } from './materials';
 
 export type AttackAnim = 'none' | 'ba' | 'sa';
 
@@ -20,221 +22,439 @@ export interface DinoView {
   animate(t: number, opts: AnimOpts): void;
 }
 
-/**
- * Dino placeholder dari primitive (aset glTF asli masuk Sprint 6), menghadap -z.
- * Semua desain original: chunky, warna cerah, tanpa gore.
- */
-interface Parts {
-  group: THREE.Group;
-  rig: THREE.Group; // badan yang ikut merunduk / condong
-  head: THREE.Group;
-  legs: THREE.Group[];
-  mats: THREE.MeshToonMaterial[];
-  tail: THREE.Object3D;
-  /** Rahang (T-Rex) */
-  jaw?: THREE.Object3D;
-  /** Bola pengganti badan saat Bronto guling */
-  ball?: THREE.Object3D;
+// ---------------------------------------------------------------------------
+// Palet & material (art bible v0.2, Byakuya). Warna di-bake ke vertex color biar
+// GLB hasil export kelihatan sama persis dengan model kode.
+// ---------------------------------------------------------------------------
+
+interface Palette {
+  back: number;
+  body: number;
+  belly: number;
+  accent: number;
+  /** ujung aksen (gradasi lempeng Stego) */
+  accentTip: number;
+  /** belang gelap melintang di punggung (T-Rex) */
+  stripes: boolean;
 }
 
-function addEyes(head: THREE.Object3D, x: number, y: number, z: number, r = 0.1) {
-  const white = toon(0xffffff);
-  const dark = toon(0x1d1d1d);
+export const PALETTE: Record<DinoId, Palette> = {
+  bronto: { back: 0x2e7d62, body: 0x3fa27a, belly: 0xdce8b0, accent: 0xf2d06b, accentTip: 0xf2d06b, stripes: false },
+  trex: { back: 0x7a3020, body: 0xd9653b, belly: 0xf2c9a0, accent: 0xfff4e0, accentTip: 0xfff4e0, stripes: true },
+  stego: { back: 0x2f5f80, body: 0x4e8fb8, belly: 0xcfe3e8, accent: 0xe8a33c, accentTip: 0xf6d36b, stripes: false },
+};
+
+const FIXED = { claw: 0xeadcc0, dark: 0x1e1814, mouth: 0x6e2a26, sclera: 0xf7f3ea, iris: 0x2b1c12, glint: 0xffffff } as const;
+
+type Tint = 'skin' | 'limb' | 'belly' | 'accent' | 'claw' | 'dark' | 'mouth' | 'sclera' | 'iris' | 'glint';
+type Bucket = 'body' | 'eye' | 'glint';
+const BUCKET: Record<Tint, Bucket> = {
+  skin: 'body',
+  limb: 'body',
+  belly: 'body',
+  accent: 'body',
+  claw: 'body',
+  dark: 'body',
+  mouth: 'body',
+  sclera: 'eye',
+  iris: 'eye',
+  glint: 'glint',
+};
+
+/** Nama material di GLB, biar loader bisa pasang material yang sama. */
+export const DINO_MAT = { body: 'dino_body', eye: 'dino_eye', glint: 'dino_glint' } as const;
+
+/** Pola kulit per dino (art bible bagian 4). Countershade shader = koreksi halus + rim light, di atas warna yang udah di-bake. */
+export const DINO_SKIN: Record<DinoId, SurfaceOpts> = {
+  bronto: { pattern: 'skin', countershade: true },
+  trex: { pattern: 'skin', amp: 0.3, countershade: true },
+  stego: { pattern: 'scales', countershade: true },
+};
+
+function makeMaterials(skin: SurfaceOpts): Record<Bucket, THREE.Material> {
+  const body = surface(0xffffff, { rough: 0.78, ...skin });
+  const eye = surface(0xffffff, { rough: 0.15 });
+  for (const m of [body, eye]) m.vertexColors = true;
+  // catchlight: unlit, selalu terang di cahaya apa pun
+  const glint = new THREE.MeshBasicMaterial({ color: FIXED.glint });
+  body.name = DINO_MAT.body;
+  eye.name = DINO_MAT.eye;
+  glint.name = DINO_MAT.glint;
+  return { body, eye, glint };
+}
+
+// ---------------------------------------------------------------------------
+// Kit geometri: bagian ditempel ke Bone, terus di-bake jadi SkinnedMesh rigid
+// (1 tulang per vertex) => 3 draw call per dino (badan, mata, catchlight).
+// ---------------------------------------------------------------------------
+
+const PLACEHOLDER = new THREE.MeshBasicMaterial();
+type V3 = [number, number, number];
+
+function bone(parent: THREE.Object3D, x = 0, y = 0, z = 0): THREE.Bone {
+  const b = new THREE.Bone();
+  b.position.set(x, y, z);
+  parent.add(b);
+  return b;
+}
+
+function part(parent: THREE.Object3D, geo: THREE.BufferGeometry, tint: Tint, pos: V3 = [0, 0, 0], rot: V3 = [0, 0, 0], scale: V3 = [1, 1, 1], ao = 1): THREE.Mesh {
+  const m = new THREE.Mesh(geo, PLACEHOLDER);
+  m.position.set(...pos);
+  m.rotation.set(...rot);
+  m.scale.set(...scale);
+  m.userData.tint = tint;
+  m.userData.ao = ao;
+  parent.add(m);
+  return m;
+}
+
+/** Tabung meruncing sepanjang kurva halus (leher S Bronto, ekor). */
+function taperTube(points: V3[], r0: number, r1: number, seg = 12, rad = 10): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, seg, 1, rad, false);
+  const pos = g.attributes.position;
+  const v = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    curve.getPointAt(i / seg, c);
+    const r = r0 + (r1 - r0) * (i / seg);
+    for (let j = 0; j <= rad; j++) {
+      const k = i * (rad + 1) + j;
+      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
+      pos.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  return g;
+}
+
+/** Kotak bevel yang menyempit ke depan (-z): bentuk "wedge" kepala T-Rex. */
+function wedge(w: number, h: number, d: number, front: number, drop: number): THREE.BufferGeometry {
+  const g = new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.4);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const f = 0.5 - p.getZ(i) / d; // 0 belakang, 1 depan
+    const s = 1 + (front - 1) * f;
+    p.setX(i, p.getX(i) * s);
+    p.setY(i, p.getY(i) * (1 + (front - 1) * f * 0.7) - drop * f);
+  }
+  // RoundedBox nggak ter-index: gabung vertex dulu biar normalnya halus (bukan faceted) + file lebih kecil
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  const merged = mergeVertices(g, 1e-4);
+  g.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/** Lempeng punggung Stego: daun tebal yang ujungnya runcing. */
+function plateGeo(): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, 8, 8);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    if (y > 0) {
+      const narrow = 1 - y * 0.75;
+      p.setXYZ(i, p.getX(i) * narrow, y * (1 + 0.5 * y), p.getZ(i) * narrow);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+const sphere = (r: number, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
+
+/** Mata besar: sklera + iris + catchlight + kelopak atas (warna kulit). */
+function addEyes(head: THREE.Object3D, x: number, y: number, z: number, r: number) {
   for (const side of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), white);
+    const e = new THREE.Group();
     e.position.set(x * side, y, z);
     head.add(e);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(r * 0.5, 8, 6), dark);
-    p.position.set(x * side * 1.12, y + 0.02, z - r * 0.55);
-    head.add(p);
+    const dir = new THREE.Vector3(side * 0.38, 0.06, -0.92).normalize();
+    part(e, sphere(r, 12, 10), 'sclera');
+    const iris = dir.clone().multiplyScalar(r * 0.5);
+    part(e, sphere(r * 0.62, 10, 8), 'iris', [iris.x, iris.y, iris.z]);
+    const gl = dir.clone().multiplyScalar(r * 1.02);
+    part(e, sphere(r * 0.2, 6, 4), 'glint', [gl.x + side * r * 0.08, gl.y + r * 0.32, gl.z]);
+    // kelopak: tudung setengah bola sedikit lebih besar, condong ke depan
+    part(e, new THREE.SphereGeometry(r * 1.12, 12, 4, 0, Math.PI * 2, 0, Math.PI * 0.3), 'skin', [0, 0, 0], [-0.2, side * 0.3, 0]);
   }
 }
 
-function addLegs(group: THREE.Group, mat: THREE.Material, foot: THREE.Material, spots: [number, number][], h = 0.6, r = 0.17): THREE.Group[] {
+function addNostrils(head: THREE.Object3D, x: number, y: number, z: number, r = 0.028) {
+  for (const side of [-1, 1]) part(head, sphere(r, 6, 4), 'dark', [x * side, y, z], [0, 0, 0], [1, 0.6, 1]);
+}
+
+/** Senyum tipis (busur gelap) di depan moncong. */
+function addSmile(head: THREE.Object3D, y: number, z: number, r: number) {
+  const arc = Math.PI * 0.55;
+  part(head, new THREE.TorusGeometry(r, r * 0.09, 4, 10, arc), 'mouth', [0, y + r, z], [0, 0, Math.PI + (Math.PI - arc) / 2]);
+}
+
+function addClaws(parent: THREE.Object3D, n: number, spread: number, y: number, z: number, size: number) {
+  for (let k = 0; k < n; k++) {
+    const x = (k - (n - 1) / 2) * spread;
+    part(parent, new THREE.ConeGeometry(size * 0.45, size, 5), 'claw', [x, y, z], [-Math.PI / 2 + 0.35, 0, 0]);
+  }
+}
+
+function addLegs(root: THREE.Object3D, spots: [number, number][], h: number, r: number, thigh = 0): THREE.Bone[] {
   return spots.map(([x, z]) => {
-    const hip = new THREE.Group();
-    hip.position.set(x, h + 0.05, z);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, h, 10), mat);
-    leg.position.y = -h / 2;
-    hip.add(leg);
-    const f = new THREE.Mesh(new THREE.SphereGeometry(r * 1.2, 10, 8), foot);
-    f.scale.set(1, 0.55, 1.25);
-    f.position.set(0, -h, -0.04);
-    hip.add(f);
-    group.add(hip);
+    const hip = bone(root, x, h + 0.05, z);
+    part(hip, sphere(r * (thigh || 1.3), 10, 7), 'limb', [0, -0.02, 0.02], [0, 0, 0], [0.85, 1.15, 1.1]);
+    part(hip, new THREE.CylinderGeometry(r, r * 1.12, h, 9, 1, true), 'limb', [0, -h / 2, 0], [0, 0, 0], [1, 1, 1], 0.9);
+    part(hip, sphere(r * 1.25, 10, 6), 'limb', [0, -h + 0.03, -0.05], [0, 0, 0], [1, 0.55, 1.3], 0.85);
+    addClaws(hip, 3, r * 0.62, -h + 0.0, -0.05 - r * 1.45, r * 0.55);
     return hip;
   });
 }
 
-function buildBronto(): Parts {
-  const group = new THREE.Group();
-  const body = toon(0x6cc04a);
-  const belly = toon(0xc9ec7a);
-  const rig = new THREE.Group();
-  group.add(rig);
-
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 0.9, 6, 12), body);
-  torso.rotation.x = Math.PI / 2;
-  torso.position.y = 0.95;
-  rig.add(torso);
-  const tummy = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), belly);
-  tummy.scale.set(0.95, 0.7, 1.3);
-  tummy.position.set(0, 0.72, 0);
-  rig.add(tummy);
-
-  const neckPivot = new THREE.Group();
-  neckPivot.position.set(0, 1.15, -0.55);
-  rig.add(neckPivot);
-  const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.9, 4, 10), body);
-  neck.position.set(0, 0.45, -0.18);
-  neck.rotation.x = -0.4;
-  neckPivot.add(neck);
-  const head = new THREE.Group();
-  head.position.set(0, 0.95, -0.45);
-  neckPivot.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), body);
-  skull.scale.set(1, 0.9, 1.25);
-  head.add(skull);
-  addEyes(head, 0.2, 0.1, -0.15);
-
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.5, 10), body);
-  tail.rotation.x = -Math.PI / 2 - 0.25;
-  tail.position.set(0, 0.85, 1.25);
-  rig.add(tail);
-
-  const legs = addLegs(group, body, belly, [[-0.32, -0.4], [0.32, -0.4], [-0.32, 0.4], [0.32, 0.4]]);
-
-  // bola guling: badan hijau + garis perut, muncul saat SA
-  const ball = new THREE.Group();
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12), body);
-  ball.add(shell);
-  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.12, 8, 24), belly);
-  stripe.rotation.y = Math.PI / 2;
-  ball.add(stripe);
-  addEyes(ball, 0.25, 0.25, -0.75, 0.12);
-  ball.position.y = 0.85;
-  ball.visible = false;
-  group.add(ball);
-
-  // neckPivot dipakai buat nunduk
-  head.userData.neckPivot = neckPivot;
-  return { group, rig, head, legs, mats: [body, belly], tail, ball };
+/** Titik di permukaan elipsoid + orientasi normalnya (buat totol / tempelan). */
+function onEllipsoid(c: V3, radii: V3, d: V3): { pos: V3; rot: V3 } {
+  const u = new THREE.Vector3(...d).normalize();
+  const pos: V3 = [c[0] + u.x * radii[0], c[1] + u.y * radii[1], c[2] + u.z * radii[2]];
+  const n = new THREE.Vector3(u.x / radii[0], u.y / radii[1], u.z / radii[2]).normalize();
+  const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n));
+  return { pos, rot: [e.x, e.y, e.z] };
 }
 
-function buildTrex(): Parts {
-  const group = new THREE.Group();
-  const body = toon(0xf26b3a);
-  const belly = toon(0xffd08a);
-  const rig = new THREE.Group();
-  group.add(rig);
+// ---------------------------------------------------------------------------
+// Bake: semua bagian -> 3 SkinnedMesh (vertex color: countershade + AO).
+// ---------------------------------------------------------------------------
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.7, 6, 12), body);
-  torso.rotation.x = Math.PI / 2 - 0.5; // agak tegak
-  torso.position.set(0, 1.15, 0.05);
-  rig.add(torso);
-  const tummy = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), belly);
-  tummy.scale.set(0.9, 1.1, 0.8);
-  tummy.position.set(0, 1.0, -0.25);
-  rig.add(tummy);
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
-  const head = new THREE.Group();
-  head.position.set(0, 1.85, -0.45);
-  rig.add(head);
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.5, 0.85), body);
-  skull.position.set(0, 0.05, -0.15);
-  head.add(skull);
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), body);
-  snout.scale.set(1.05, 0.7, 1);
-  snout.position.set(0, 0.02, -0.55);
-  head.add(snout);
-  addEyes(head, 0.26, 0.28, -0.25, 0.11);
-  // rahang + gigi segitiga putih kecil (senyum lebar, bukan seram)
-  const jaw = new THREE.Group();
-  jaw.position.set(0, -0.15, -0.05);
-  head.add(jaw);
-  const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.16, 0.8), belly);
-  jawMesh.position.set(0, -0.05, -0.38);
-  jaw.add(jawMesh);
-  const toothMat = toon(0xffffff);
-  for (let i = 0; i < 4; i++) {
-    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 4), toothMat);
-    tooth.position.set(-0.22 + i * 0.15, -0.12, -0.7);
-    tooth.rotation.x = Math.PI;
-    head.add(tooth);
+function bake(group: THREE.Group, id: DinoId): { meshes: THREE.SkinnedMesh[]; mats: THREE.Material[] } {
+  const pal = PALETTE[id];
+  const col = {
+    back: new THREE.Color(pal.back),
+    body: new THREE.Color(pal.body),
+    belly: new THREE.Color(pal.belly),
+    accent: new THREE.Color(pal.accent),
+    accentTip: new THREE.Color(pal.accentTip),
+  };
+  const fixed = Object.fromEntries(Object.entries(FIXED).map(([k, v]) => [k, new THREE.Color(v)])) as Record<keyof typeof FIXED, THREE.Color>;
+  group.updateMatrixWorld(true);
+  const bones: THREE.Bone[] = [];
+  const parts: THREE.Mesh[] = [];
+  group.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones.push(o as THREE.Bone);
+    else if ((o as THREE.Mesh).isMesh && o.userData.tint) parts.push(o as THREE.Mesh);
+  });
+  const buckets: Record<Bucket, THREE.BufferGeometry[]> = { body: [], eye: [], glint: [] };
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const c = new THREE.Color();
+  const stripeDark = col.back.clone().multiplyScalar(0.7);
+  for (const m of parts) {
+    let owner: THREE.Object3D | null = m.parent;
+    while (owner && !(owner as THREE.Bone).isBone) owner = owner.parent;
+    const bi = Math.max(0, bones.indexOf(owner as THREE.Bone));
+    const tint = m.userData.tint as Tint;
+    const ao = m.userData.ao as number;
+    const g = m.geometry.clone();
+    g.computeBoundingBox();
+    const y0 = g.boundingBox!.min.y;
+    const y1 = g.boundingBox!.max.y;
+    const localY = g.attributes.position.clone();
+    g.applyMatrix4(m.matrixWorld);
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    const count = g.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    const skinIndex = new Uint8Array(count * 4);
+    const skinWeight = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      p.fromBufferAttribute(g.attributes.position, i);
+      n.fromBufferAttribute(g.attributes.normal, i);
+      if (tint === 'skin') {
+        c.copy(col.belly).lerp(col.body, smooth(-0.6, 0.0, n.y)).lerp(col.back, smooth(0.35, 0.95, n.y));
+        if (pal.stripes && n.y + n.z > 0.2 && Math.sin((p.z * 0.8 - p.y * 0.6) * 9) > 0.35) c.lerp(stripeDark, 0.7 * smooth(0.2, 0.7, n.y + n.z));
+      } else if (tint === 'limb') c.copy(col.body).lerp(col.back, smooth(0.2, 0.95, n.y));
+      else if (tint === 'belly') c.copy(col.belly);
+      else if (tint === 'accent') c.copy(col.accent).lerp(col.accentTip, smooth(0.2, 1, (localY.getY(i) - y0) / Math.max(1e-6, y1 - y0)));
+      else c.copy(fixed[tint]);
+      if (tint !== 'glint' && tint !== 'sclera' && tint !== 'iris') {
+        // AO murah: makin dekat tanah makin gelap, permukaan yang menghadap bawah agak gelap
+        let a = (0.6 + 0.4 * smooth(0.0, 0.8, p.y)) * ao;
+        if (n.y < -0.4) a *= 0.86;
+        c.multiplyScalar(a);
+      }
+      colors.set([c.r, c.g, c.b], i * 3);
+      skinIndex[i * 4] = bi;
+      skinWeight[i * 4] = 1;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(skinIndex, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+    buckets[BUCKET[tint]].push(g);
+    m.removeFromParent();
+    m.geometry.dispose();
   }
-  // tangan mungil
+  const mats = makeMaterials(DINO_SKIN[id]);
+  const skeleton = new THREE.Skeleton(bones);
+  const meshes: THREE.SkinnedMesh[] = [];
+  for (const b of ['body', 'eye', 'glint'] as const) {
+    if (!buckets[b].length) continue;
+    const geo = mergeGeometries(buckets[b])!;
+    for (const g of buckets[b]) g.dispose();
+    const mesh = new THREE.SkinnedMesh(geo, mats[b]);
+    mesh.name = b;
+    group.add(mesh);
+    mesh.bind(skeleton);
+    meshes.push(mesh);
+  }
+  return { meshes, mats: [mats.body, mats.eye] };
+}
+
+// ---------------------------------------------------------------------------
+// Tiga dino (semua desain original). Menghadap -z.
+// ---------------------------------------------------------------------------
+
+interface Rig {
+  group: THREE.Group;
+  rig: THREE.Bone; // badan yang ikut merunduk / condong
+  head: THREE.Bone;
+  legs: THREE.Bone[];
+  tail: THREE.Bone;
+  neckPivot?: THREE.Bone;
+  /** Rahang (T-Rex) */
+  jaw?: THREE.Bone;
+  /** Bola pengganti badan saat Bronto guling */
+  ball?: THREE.Bone;
+}
+
+/** Bronto: bahasa bentuk lingkaran, leher S, totol kuning di punggung. */
+function buildBronto(): Rig {
+  const group = new THREE.Group();
+  const root = bone(group);
+  const rig = bone(root);
+  const torsoC: V3 = [0, 1.0, 0.05];
+  const torsoR: V3 = [0.57, 0.5, 0.92];
+  part(rig, sphere(0.62, 18, 12), 'skin', torsoC, [0, 0, 0], [torsoR[0] / 0.62, torsoR[1] / 0.62, torsoR[2] / 0.62]);
+  const spots: [V3, number][] = [
+    [[0.3, 0.9, -0.35], 0.1], [[-0.35, 0.85, 0.05], 0.12], [[0.12, 0.95, 0.35], 0.09], [[-0.12, 0.92, -0.6], 0.08],
+    [[0.48, 0.72, 0.2], 0.08], [[-0.5, 0.7, -0.3], 0.07], [[0.22, 0.85, 0.75], 0.08], [[-0.3, 0.82, 0.62], 0.1],
+  ];
+  for (const [d, r] of spots) {
+    const s = onEllipsoid(torsoC, torsoR, d);
+    part(rig, sphere(r, 8, 5), 'accent', s.pos, s.rot, [1, 0.28, 1]);
+  }
+
+  const neckPivot = bone(rig, 0, 1.2, -0.6);
+  part(neckPivot, taperTube([[0, -0.2, 0.2], [0, 0.25, -0.05], [0, 0.6, -0.05], [0, 0.85, -0.28], [0, 0.97, -0.45]], 0.3, 0.17, 12, 10), 'skin');
+  const head = bone(neckPivot, 0, 0.98, -0.5);
+  part(head, sphere(0.3, 16, 12), 'skin', [0, 0.02, 0.02], [0, 0, 0], [0.95, 0.85, 1.15]);
+  part(head, sphere(0.24, 14, 10), 'skin', [0, -0.05, -0.24], [0, 0, 0], [1, 0.78, 1.1]);
+  addEyes(head, 0.19, 0.1, -0.1, 0.1);
+  addNostrils(head, 0.07, 0.03, -0.49);
+  addSmile(head, -0.12, -0.44, 0.09);
+
+  const tail = bone(rig, 0, 0.95, 0.9);
+  part(tail, taperTube([[0, 0.02, -0.2], [0, -0.05, 0.45], [0, -0.25, 1.0], [0, -0.36, 1.6], [0, -0.32, 2.0]], 0.36, 0.05, 14, 10), 'skin');
+  part(tail, sphere(0.05, 6, 4), 'skin', [0, -0.32, 2.0]);
+
+  const legs = addLegs(root, [[-0.33, -0.45], [0.33, -0.45], [-0.33, 0.5], [0.33, 0.5]], 0.6, 0.17);
+
+  // bola guling: badan + sabuk perut + mata, muncul saat SA
+  const ball = bone(root, 0, 0.85, 0);
+  part(ball, sphere(0.85, 14, 10), 'skin');
+  part(ball, new THREE.TorusGeometry(0.86, 0.11, 6, 24), 'belly', [0, 0, 0], [0, Math.PI / 2, 0]);
+  addEyes(ball, 0.26, 0.25, -0.72, 0.12);
+  return { group, rig, head, legs, tail, neckPivot, ball };
+}
+
+/** T-Rex: bahasa bentuk wedge, kepala besar (1.4x), belang punggung, gigi rapi (bukan seram). */
+function buildTrex(): Rig {
+  const group = new THREE.Group();
+  const root = bone(group);
+  const rig = bone(root);
+  part(rig, new THREE.CapsuleGeometry(0.5, 0.7, 6, 14), 'skin', [0, 1.15, 0.05], [Math.PI / 2 - 0.5, 0, 0]);
+  part(rig, sphere(0.42, 12, 10), 'belly', [0, 1.02, -0.28], [0.35, 0, 0], [0.82, 1.05, 0.62]);
+
+  const head = bone(rig, 0, 1.9, -0.5);
+  part(head, wedge(0.95, 0.66, 1.15, 0.72, 0.06), 'skin', [0, 0.05, -0.25]);
+  for (const side of [-1, 1]) part(head, sphere(0.1, 8, 6), 'skin', [side * 0.3, 0.3, -0.3], [0, 0, side * 0.25], [1.2, 0.45, 1.5]);
+  addEyes(head, 0.36, 0.2, -0.3, 0.12);
+  addNostrils(head, 0.11, 0.16, -0.83, 0.03);
+  part(head, new THREE.BoxGeometry(0.52, 0.05, 0.75), 'mouth', [0, -0.25, -0.36]);
+  for (const side of [-1, 1])
+    for (let k = 0; k < 5; k++) {
+      const z = -0.76 + k * 0.11;
+      const x = side * (0.17 + k * 0.025);
+      part(head, new THREE.ConeGeometry(0.032, 0.1, 4), 'accent', [x, -0.27, z], [Math.PI, 0, 0]);
+    }
+  const jaw = bone(head, 0, -0.24, -0.05);
+  part(jaw, wedge(0.7, 0.2, 0.92, 0.72, 0), 'skin', [0, -0.04, -0.34]);
+  for (const side of [-1, 1])
+    for (let k = 0; k < 3; k++) part(jaw, new THREE.ConeGeometry(0.028, 0.08, 4), 'accent', [side * (0.15 + k * 0.03), 0.06, -0.62 + k * 0.14]);
+
+  // tangan mungil + 2 cakar
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.22, 4, 8), body);
-    arm.position.set(0.32 * side, 1.25, -0.5);
-    arm.rotation.x = 1.0;
-    rig.add(arm);
+    part(rig, new THREE.CapsuleGeometry(0.07, 0.22, 4, 8), 'skin', [0.32 * side, 1.25, -0.5], [1.0, 0, 0]);
+    addClaws(rig, 2, 0.06, 1.12, -0.66, 0.08);
   }
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.6, 10), body);
-  tail.rotation.x = -Math.PI / 2 - 0.35;
-  tail.position.set(0, 0.95, 1.05);
-  rig.add(tail);
-  const legs = addLegs(group, body, belly, [[-0.3, 0.1], [0.3, 0.1]], 0.75, 0.22);
-  return { group, rig, head, legs, mats: [body, belly], tail, jaw };
+  const tail = bone(rig, 0, 1.0, 0.75);
+  part(tail, taperTube([[0, 0.02, -0.25], [0, 0.02, 0.5], [0, -0.12, 1.2], [0, -0.26, 1.9]], 0.42, 0.05, 14, 10), 'skin');
+  part(tail, sphere(0.05, 6, 4), 'skin', [0, -0.26, 1.9]);
+  const legs = addLegs(root, [[-0.32, 0.1], [0.32, 0.1]], 0.75, 0.2, 1.9);
+  return { group, rig, head, legs, tail, jaw };
 }
 
-function buildStego(): Parts {
+/** Stego: bahasa bentuk gergaji, 2 baris lempeng selang-seling + 4 duri ekor. */
+function buildStego(): Rig {
   const group = new THREE.Group();
-  const body = toon(0x2bb5a0);
-  const belly = toon(0xbff0d8);
-  const plate = toon(0xffcf3a);
-  const rig = new THREE.Group();
-  group.add(rig);
+  const root = bone(group);
+  const rig = bone(root);
+  const torsoC: V3 = [0, 0.92, 0];
+  const torsoR: V3 = [0.63, 0.56, 1.0];
+  part(rig, sphere(0.72, 20, 14), 'skin', torsoC, [0, 0, 0], [torsoR[0] / 0.72, torsoR[1] / 0.72, torsoR[2] / 0.72]);
+  part(rig, new THREE.CapsuleGeometry(0.2, 0.35, 4, 10), 'skin', [0, 0.8, -0.78], [Math.PI / 2 - 0.35, 0, 0]);
 
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 12), body);
-  torso.scale.set(0.85, 0.75, 1.35);
-  torso.position.y = 0.9;
-  rig.add(torso);
-  const tummy = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), belly);
-  tummy.scale.set(0.9, 0.55, 1.4);
-  tummy.position.y = 0.65;
-  rig.add(tummy);
-  // 5 lempeng punggung
-  for (let i = 0; i < 5; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4), plate);
-    const z = -0.6 + i * 0.3;
-    p.position.set(0, 1.42 - Math.abs(i - 2) * 0.07, z);
-    p.scale.set(0.35, 1, 1);
-    rig.add(p);
-  }
-  const head = new THREE.Group();
-  head.position.set(0, 0.85, -0.95);
-  rig.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), body);
-  skull.scale.set(0.95, 0.85, 1.2);
-  head.add(skull);
-  addEyes(head, 0.17, 0.1, -0.18, 0.09);
-  // ekor berduri
-  const tail = new THREE.Group();
-  tail.position.set(0, 0.85, 0.9);
-  rig.add(tail);
-  const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.2, 10), body);
-  tailMesh.rotation.x = -Math.PI / 2 - 0.15;
-  tailMesh.position.z = 0.55;
-  tail.add(tailMesh);
-  for (const side of [-1, 1]) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.35, 6), plate);
-    spike.position.set(0.12 * side, 0.08, 1.0);
-    spike.rotation.z = -side * 1.1;
-    tail.add(spike);
-  }
-  const legs = addLegs(group, body, belly, [[-0.35, -0.45], [0.35, -0.45], [-0.35, 0.45], [0.35, 0.45]], 0.5, 0.18);
-  return { group, rig, head, legs, mats: [body, belly, plate], tail };
+  const plate = plateGeo();
+  const sizes = [0.55, 0.82, 1.0, 0.88, 0.62];
+  for (let i = 0; i < 5; i++)
+    for (const side of [-1, 1]) {
+      const size = sizes[i];
+      const z = -0.66 + i * 0.32 + side * 0.08;
+      const top = torsoC[1] + torsoR[1] * Math.sqrt(Math.max(0, 1 - (z / torsoR[2]) ** 2));
+      const h = 0.3 * size;
+      part(rig, plate.clone(), 'accent', [side * 0.1, top + h * 0.55, z], [0, 0, side * 0.2], [0.05, h, 0.24 * size], 1.15);
+    }
+  plate.dispose();
+
+  const head = bone(rig, 0, 0.72, -1.05);
+  part(head, sphere(0.27, 14, 10), 'skin', [0, 0, -0.03], [0, 0, 0], [0.9, 0.8, 1.25]);
+  part(head, sphere(0.17, 10, 8), 'skin', [0, -0.06, -0.3], [0, 0, 0], [1, 0.8, 1.1]);
+  addEyes(head, 0.15, 0.08, -0.12, 0.09);
+  addNostrils(head, 0.05, -0.01, -0.47, 0.022);
+  addSmile(head, -0.13, -0.43, 0.06);
+
+  const tail = bone(rig, 0, 0.88, 0.95);
+  part(tail, taperTube([[0, 0.02, -0.2], [0, 0.05, 0.4], [0, -0.05, 0.9], [0, -0.15, 1.3]], 0.3, 0.07, 12, 10), 'skin');
+  part(tail, sphere(0.07, 6, 4), 'skin', [0, -0.15, 1.3]);
+  // 4 duri ekor: 2 pasang, mengarah ke luar-atas-belakang
+  for (const [z, y] of [[1.05, -0.08], [1.27, -0.14]] as const)
+    for (const side of [-1, 1]) part(tail, new THREE.ConeGeometry(0.055, 0.42, 6), 'accent', [side * 0.12, y + 0.08, z], [0.45, 0, -side * 1.05]);
+  const legs = addLegs(root, [[-0.36, -0.5], [0.36, -0.5], [-0.36, 0.48], [0.36, 0.48]], 0.5, 0.19);
+  return { group, rig, head, legs, tail };
 }
 
-const BUILD: Record<DinoId, () => Parts> = { bronto: buildBronto, trex: buildTrex, stego: buildStego };
+const BUILD: Record<DinoId, () => Rig> = { bronto: buildBronto, trex: buildTrex, stego: buildStego };
+
+const FLASH = new THREE.Color(0.75, 0.1, 0.06);
 
 export function createDino(id: DinoId = 'bronto'): DinoView {
-  const parts = BUILD[id]();
-  const { group, rig, head, legs, mats, tail, jaw, ball } = parts;
-  const neckPivot = head.userData.neckPivot as THREE.Group | undefined;
+  const r = BUILD[id]();
+  const { group, rig, head, legs, tail, jaw, ball, neckPivot } = r;
+  const { mats } = bake(group, id);
+  const emissive = mats as SurfaceMaterial[];
   const headBase = head.position.clone();
-  const red = new THREE.Color(0xff3b3b);
-  const baseColors = mats.map((m) => m.color.clone());
+  if (ball) ball.scale.setScalar(0);
+  let duck = 1;
 
   return {
     group,
@@ -247,18 +467,18 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
 
       // nunduk
       if (neckPivot) neckPivot.rotation.x += ((o.ducking ? 1.15 : 0) - neckPivot.rotation.x) * 0.3;
-      rig.scale.y += ((o.ducking ? 0.72 : 1) - rig.scale.y) * 0.3;
+      duck += ((o.ducking ? 0.72 : 1) - duck) * 0.3;
+      rig.scale.set(1, duck, 1);
       rig.position.y = o.airborne || o.ducking ? 0 : Math.abs(Math.sin(t * 14)) * 0.06;
 
-      // reset pose serangan
+      // reset pose serangan (sembunyi = skala 0, karena mesh-nya skinned)
       rig.rotation.set(0, 0, 0);
       group.rotation.y = 0;
       head.position.copy(headBase);
       if (jaw) jaw.rotation.x = 0;
       if (ball) {
-        ball.visible = false;
-        rig.visible = true;
-        legs.forEach((l) => (l.visible = true));
+        ball.scale.setScalar(0);
+        legs.forEach((l) => l.scale.setScalar(1));
       }
       tail.rotation.y = Math.sin(t * 7) * 0.25;
 
@@ -273,9 +493,9 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
         }
       } else if (o.attack === 'sa') {
         if (id === 'bronto' && ball) {
-          rig.visible = false;
-          legs.forEach((l) => (l.visible = false));
-          ball.visible = true;
+          rig.scale.setScalar(0);
+          legs.forEach((l) => l.scale.setScalar(0));
+          ball.scale.setScalar(1);
           ball.rotation.x = -(a / 1.6) * Math.PI * 4; // guling 2x
         } else if (id === 'trex' && jaw) {
           // gigit 2x: buka-tutup di t=0 dan 0.4
@@ -288,23 +508,33 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
       }
 
       const glow = o.attack === 'sa' ? 0.35 + Math.sin(t * 20) * 0.15 : 0;
-      mats.forEach((m, i) => {
-        m.color.copy(o.flash ? red : baseColors[i]);
-        m.emissive.setScalar(glow);
-      });
+      for (const m of emissive) {
+        if (o.flash) m.emissive.copy(FLASH);
+        else m.emissive.setScalar(glow);
+      }
       group.visible = !o.blink;
     },
   };
 }
 
-/** Material glTF -> toon (gaya sama dengan model kode), warna & vertex color dipertahankan. */
-export function toonify(root: THREE.Object3D): THREE.MeshToonMaterial[] {
-  const out: THREE.MeshToonMaterial[] = [];
+/** Lumayan putih / hitam = mata, gigi, kuku: licin tanpa pola. Sisanya kulit. */
+function partOpts(c: THREE.Color, skin: SurfaceOpts): SurfaceOpts {
+  const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  const sat = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+  if (l > 0.85 && sat < 0.12) return { rough: 0.3 };
+  if (l < 0.04) return { rough: 0.12 };
+  return skin;
+}
+
+/** Material glTF -> surface() (gaya sesuai look aktif), warna & vertex color dipertahankan. Dipakai rintangan. */
+export function surfacify(root: THREE.Object3D, skin: SurfaceOpts = DINO_SKIN.bronto): SurfaceMaterial[] {
+  const out: SurfaceMaterial[] = [];
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const src = m.material as THREE.MeshStandardMaterial;
-    const t = toon(src.color ?? 0xffffff);
+    const color = src.color ? src.color.clone() : new THREE.Color(0xffffff);
+    const t = surface(color, partOpts(color, skin));
     t.vertexColors = !!m.geometry.attributes.color;
     m.material = t;
     out.push(t);
@@ -312,14 +542,33 @@ export function toonify(root: THREE.Object3D): THREE.MeshToonMaterial[] {
   return out;
 }
 
+/** Pasang material dino yang sama dengan model kode ke GLB (dicocokkan lewat nama material). */
+export function dinoMaterials(root: THREE.Object3D, skin: SurfaceOpts = DINO_SKIN.bronto): SurfaceMaterial[] {
+  // GLB lama (sebelum PR B) belum punya nama material: fallback ke surfacify per warna
+  let named = false;
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && Object.values(DINO_MAT).includes((o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>).material.name as never)) named = true;
+  });
+  if (!named) return surfacify(root, skin);
+  const mats = makeMaterials(skin);
+  const out = new Set<SurfaceMaterial>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const name = (m.material as THREE.Material).name;
+    const mat = name === DINO_MAT.eye ? mats.eye : name === DINO_MAT.glint ? mats.glint : mats.body;
+    m.material = mat;
+    if (mat !== mats.glint) out.add(mat as SurfaceMaterial);
+  });
+  return [...out];
+}
+
 /** Dino dari glTF: klip run/jump/duck/ba/sa/hit/idle diputar lewat AnimationMixer. */
-export function createGltfDino(source: THREE.Group & { animations: THREE.AnimationClip[] }): DinoView {
+export function createGltfDino(source: THREE.Group & { animations: THREE.AnimationClip[] }, skin?: SurfaceOpts): DinoView {
   const group = new THREE.Group();
   const model = cloneSkinned(source);
   group.add(model);
-  const mats = toonify(model);
-  const base = mats.map((m) => m.color.clone());
-  const red = new THREE.Color(0xff3b3b);
+  const mats = dinoMaterials(model, skin);
   const mixer = new THREE.AnimationMixer(model);
   const actions = new Map(source.animations.map((c) => [c.name, mixer.clipAction(c)]));
   for (const name of ['jump', 'ba', 'sa', 'hit']) {
@@ -348,10 +597,10 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
       play(o.attack === 'sa' ? 'sa' : o.attack === 'ba' ? 'ba' : o.airborne ? 'jump' : o.ducking ? 'duck' : t === 0 ? 'idle' : 'run');
       mixer.update(dt);
       const glow = o.attack === 'sa' ? 0.35 + Math.sin(t * 20) * 0.15 : 0;
-      mats.forEach((m, i) => {
-        m.color.copy(o.flash ? red : base[i]);
-        m.emissive.setScalar(glow);
-      });
+      for (const m of mats) {
+        if (o.flash) m.emissive.copy(FLASH);
+        else m.emissive.setScalar(glow);
+      }
       group.visible = !o.blink;
     },
   };
