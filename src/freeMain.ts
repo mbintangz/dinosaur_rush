@@ -66,9 +66,9 @@ const select = createSelect(selectRoot, portraits);
 const stageSelect = createStageSelect(selectRoot, portraits);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const hud = createHud(document.querySelector('#hud')!, document.querySelector('#overlay')!, document.querySelector('#countdown')!, () => pause());
+const software = isSoftwareRenderer(glRendererName());
 {
   const l = params.get('look');
-  const software = isSoftwareRenderer(glRendererName());
   if (software && !l) setPatterns(false);
   setLook(l === 'toon' || l === 'lite' || l === 'real' ? l : software || save.settings.quality === 'low' || (save.settings.quality === 'auto' && save.settings.tier === 'low') ? 'lite' : 'real');
 }
@@ -83,7 +83,8 @@ window.addEventListener('keydown', unlockAudio, { capture: true });
 audio.playMusic('menu');
 
 const q = save.settings.quality;
-let tier: Tier = q === 'auto' ? (save.settings.tier ?? 'high') : q;
+// Renderer software (CI/emulator): langsung tier low, kamera tinggi mode bebas render jauh lebih banyak dari mode lane.
+let tier: Tier = q === 'auto' ? (software ? 'low' : (save.settings.tier ?? 'high')) : q;
 view.setTier(tier);
 const fpsSampler = createFpsSampler(3);
 let sampling = false;

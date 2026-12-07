@@ -32,9 +32,9 @@ test('mode bebas: pilih stage, gas, analog belok, timer turun', async ({ page })
   const y0 = box.y + box.height * 0.6;
   await page.mouse.move(x0, y0);
   await page.mouse.down();
-  for (let i = 1; i <= 15; i++) {
-    await page.mouse.move(x0 + i * 3, y0);
-    await page.waitForTimeout(100);
+  for (let i = 1; i <= 5; i++) {
+    await page.mouse.move(x0 + i * 9, y0);
+    await page.waitForTimeout(300);
   }
   await page.mouse.up();
 
