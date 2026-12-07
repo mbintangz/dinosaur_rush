@@ -11,11 +11,9 @@ import { createVfx } from './vfx';
 import { groundAt, stepCrossed } from './vfxSim';
 import { createDanger } from './danger';
 import { createDust } from './dust';
-import { getLook, setSurfaceOffset, surface, surfaceMap } from './materials';
-import { createEnv, createSkyDome, type SkyDef } from './env';
+import { setSurfaceOffset, surface, surfaceMap } from './materials';
 import { createAmbient } from './ambient';
-import { moodAt, stepLevel, WAVES, type Mood } from './mood';
-import { mood as moodUniforms } from './materials';
+import { createLighting } from './lighting';
 import { createObstacleView } from './obstacles';
 import { createDecor } from './decor';
 import { createEggView } from './eggs';
@@ -50,13 +48,13 @@ function stripeTexture(t: Theme['track']): THREE.CanvasTexture {
 }
 
 /** Dino dari aset glTF kalau ada & valid, kalau nggak model kode. */
-function makeDino(id: DinoId): DinoView {
+export function makeDino(id: DinoId): DinoView {
   const a = getAsset(dinoFile(id));
   return a ? createGltfDino(a, DINO_SKIN[id]) : createDino(id);
 }
 
 /** Skin rintangan: glTF obs_<tema>_<jenis> kalau ada, kalau nggak builder kode tema itu. */
-function skinsFor(theme: Theme): Skins {
+export function skinsFor(theme: Theme): Skins {
   const out = { ...theme.skins };
   for (const kind of OBSTACLE_KINDS) {
     const a = getAsset(obstacleFile(theme.id, kind));
@@ -71,7 +69,7 @@ function skinsFor(theme: Theme): Skins {
 }
 
 /** Bayangan bulat lembut (alpha radial), 64 px. */
-function blobTexture(): THREE.DataTexture {
+export function blobTexture(): THREE.DataTexture {
   const n = 64;
   const data = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++)
@@ -88,7 +86,7 @@ function blobTexture(): THREE.DataTexture {
   return t;
 }
 
-function buildFinish(): THREE.Object3D {
+export function buildFinish(width: number = TRACK_WIDTH): THREE.Object3D {
   const g = new THREE.Group();
   const c = document.createElement('canvas');
   c.width = 128;
@@ -102,16 +100,16 @@ function buildFinish(): THREE.Object3D {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.NearestFilter;
-  const banner = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH + 0.6, 0.7, 0.15), new THREE.MeshBasicMaterial({ map: tex }));
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(width + 0.6, 0.7, 0.15), new THREE.MeshBasicMaterial({ map: tex }));
   banner.position.y = 3.3;
   g.add(banner);
-  const line = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH, 0.8), new THREE.MeshBasicMaterial({ map: tex }));
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.8), new THREE.MeshBasicMaterial({ map: tex }));
   line.rotation.x = -Math.PI / 2;
   line.position.y = 0.02;
   g.add(line);
   for (const side of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.6, 8), surface(0xff7043));
-    post.position.set(((TRACK_WIDTH + 0.6) / 2) * side, 1.8, 0);
+    post.position.set(((width + 0.6) / 2) * side, 1.8, 0);
     g.add(post);
   }
   return g;
@@ -149,68 +147,11 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   let theme: Theme = THEMES.land;
   renderer.setClearColor(theme.sky);
-  // Art bible v0.2: look 'real'/'lite' = tone mapping netral + env langit procedural; 'toon' = gaya lama (A/B).
-  const look = getLook();
-  const lit = look !== 'toon';
-  if (lit) {
-    renderer.toneMapping = THREE.NeutralToneMapping;
-    renderer.toneMappingExposure = 0.9;
-  }
-  const env = createEnv(renderer);
-  const SUN_DIR: [number, number, number] = [4, 10, 3];
-  // Matahari "keliatan" di langit ada di depan (biar senja dramatis); cahaya kunci tetap dari belakang-kanan
-  // supaya muka rintangan yang ngadep pemain nggak gelap.
-  const visualSun = (elev: number): [number, number, number] => {
-    const e = THREE.MathUtils.degToRad(elev);
-    return [-0.35, Math.tan(e), -1];
-  };
-  const skyOfMood = (t: Theme, m: Mood): SkyDef => ({ top: m.skyTop, horizon: m.horizon, ground: t.bounce, sun: m.sunColor, sunDir: visualSun(m.sunElev) });
-  const moodBase = (t: Theme) => ({ sky: t.sky, fog: t.fog, fogFar: t.fogFar });
-
   const scene = new THREE.Scene();
-  const fog = new THREE.Fog(theme.fog, theme.fogNear, theme.fogFar);
-  scene.fog = fog;
+  const lighting = createLighting(renderer, scene, theme);
+  const { lit, fog, skyDome } = lighting;
 
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 120);
-
-  const HEMI = look === 'real' ? 0.5 : look === 'lite' ? 1.0 : 1.4;
-  const SUN = lit ? 2.2 : 1.6;
-  const hemi = new THREE.HemisphereLight(0xffffff, theme.bounce, HEMI);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight(lit ? 0xfff1d6 : 0xffffff, SUN);
-  sun.position.set(...SUN_DIR);
-  scene.add(sun);
-  // Langit gradient + mood per wave (art bible bagian 12) cuma buat look real/lite; toon = gaya lama.
-  const skyDome = createSkyDome();
-  skyDome.mesh.visible = lit;
-  scene.add(skyDome.mesh);
-  let envs: THREE.Texture[] = [];
-  let moodLevel = 0;
-  let moodShown = -1;
-  const applyEnv = () => {
-    // env PMREM (3, satu per wave) cuma buat 'real'; 'lite' (HP lemah / renderer software) cukup hemi + sun.
-    envs = look === 'real' ? env.build(WAVES.map((_, i) => skyOfMood(theme, moodAt(moodBase(theme), i)))) : [];
-    moodShown = -1;
-  };
-  const applyMood = () => {
-    if (!lit || moodShown === moodLevel) return;
-    moodShown = moodLevel;
-    const m = moodAt(moodBase(theme), moodLevel);
-    skyDome.set(skyOfMood(theme, m));
-    renderer.setClearColor(m.horizon);
-    fog.color.setHex(m.fog);
-    fog.far = m.fogFar;
-    sun.color.setHex(m.sunColor);
-    sun.intensity = SUN * m.sun;
-    const e = THREE.MathUtils.degToRad(m.sunElev);
-    sun.position.set(SUN_DIR[0], Math.tan(e) * 5, SUN_DIR[2]);
-    hemi.intensity = HEMI * m.fill;
-    scene.environmentIntensity = 0.75 * m.fill;
-    scene.environment = envs.length ? envs[Math.round(moodLevel)] : null;
-    moodUniforms.rimColor.value.setHex(m.rimColor);
-    moodUniforms.rimStrength.value = m.rimStrength;
-  };
-  applyEnv();
 
   // Tanah: rumput lebar + jalur tanah bergaris yang teksturnya digeser sesuai jarak (biar kerasa lari).
   const grassMat = surface(theme.ground, { pattern: 'ground', amp: 0.4, scale: 0.3, rough: 0.95 });
@@ -253,7 +194,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const danger = createDanger(scene, renderer, fog);
   danger.setBase(theme.sky, theme.fog);
   danger.setTint(!lit);
-  applyMood();
+  lighting.apply();
   // Partikel atmosfer (serbuk / pasir / kunang-kunang, bara + abu di wave 3); look toon = gaya lama tanpa ini.
   const ambient = createAmbient(scene);
   ambient.setVisible(lit);
@@ -313,8 +254,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       lastDistance = 0;
       fx.clear();
       danger.snap(0);
-      moodLevel = 0;
-      applyMood();
+      lighting.snap(0);
     },
     resetTo(st) {
       dinoX = CONFIG.laneX[st.player.lane];
@@ -323,8 +263,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       lastDistance = st.distance;
       fx.clear();
       danger.snap(st.wave === 2 ? 1 : 0);
-      moodLevel = st.wave;
-      applyMood();
+      lighting.snap(st.wave);
     },
     setTheme(id, force = false) {
       if (id === theme.id && !force) return;
@@ -338,12 +277,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       trackMat.map = stripes;
       trackMat.needsUpdate = true;
       grassMat.color.setHex(theme.ground);
-      hemi.groundColor.setHex(theme.bounce);
-      applyEnv();
-      fog.near = theme.fogNear;
-      fog.far = theme.fogFar;
+      lighting.setTheme(theme);
       danger.setBase(theme.sky, theme.fog);
-      applyMood();
+      lighting.apply();
       ambient.setTheme(theme.id);
       fx.setTheme(theme);
     },
@@ -432,9 +368,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       fx.update(dt, worldSpeed);
       danger.setLevel(s.wave === 2 ? 1 : 0);
       danger.update(dt);
-      moodLevel = stepLevel(moodLevel, s.wave, dt);
-      applyMood();
-      if (lit) ambient.update(dt, worldSpeed, moodLevel, moodAt(moodBase(theme), moodLevel).lava);
+      lighting.step(s.wave, dt);
+      if (lit) ambient.update(dt, worldSpeed, lighting.level, lighting.lava());
       dust.update(s.chaserGap, dt);
 
       stripes.offset.y = s.distance / STRIPE_PERIOD;

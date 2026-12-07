@@ -56,7 +56,7 @@ function plankTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function buildStrip(theme: Theme): THREE.Object3D {
+function buildStrip(theme: Theme, half = TRACK_HALF): THREE.Object3D {
   const g = new THREE.Group();
   const mat =
     theme.strip === 'mud'
@@ -70,7 +70,7 @@ function buildStrip(theme: Theme): THREE.Object3D {
   const rnd = createRng(theme.stripEvery);
   if (theme.strip === 'river') {
     // jembatan papan di atas jalur
-    const bridge = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_HALF * 2 + 0.4, STRIP_DEPTH), surfaceMap(plankTexture(), { rough: 0.85, pattern: 'bark', amp: 0.3 }));
+    const bridge = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 + 0.4, STRIP_DEPTH), surfaceMap(plankTexture(), { rough: 0.85, pattern: 'bark', amp: 0.3 }));
     bridge.rotation.x = -Math.PI / 2;
     bridge.position.y = 0.012;
     g.add(bridge);
@@ -78,14 +78,14 @@ function buildStrip(theme: Theme): THREE.Object3D {
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
         const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 6), post);
-        p.position.set(sx * (TRACK_HALF + 0.35), 0.35, sz * (STRIP_DEPTH / 2 - 0.3));
+        p.position.set(sx * (half + 0.35), 0.35, sz * (STRIP_DEPTH / 2 - 0.3));
         g.add(p);
       }
   } else {
     const extra = theme.strip === 'mud' ? surface(0x8a5a33, WORLD) : surface(0x5fae4a, WORLD);
     for (let i = 0; i < 10; i++) {
       const side = i % 2 ? 1 : -1;
-      const x = side * (TRACK_HALF + 0.8 + rnd() * 9);
+      const x = side * (half + 0.8 + rnd() * 9);
       const z = (rnd() - 0.5) * (STRIP_DEPTH - 1);
       const m =
         theme.strip === 'mud'
@@ -100,7 +100,20 @@ function buildStrip(theme: Theme): THREE.Object3D {
 
 /** Dekor pinggir jalur (InstancedMesh per bagian, di-recycle) + strip sungai/lumpur/rawa. */
 /** density < 1 (tier low): baris dekor lebih sedikit, jarak lebih lebar (panjang loop tetap). */
-export function createDecor(scene: THREE.Scene, theme: Theme, density = 1): Decor {
+/** Mode bebas: `half` = setengah lebar jalur, `margin` = jarak dekor dari tepi, `centerX(z)` = jalur berkelok. */
+export interface DecorOptions {
+  readonly half?: number;
+  readonly margin?: number;
+  readonly centerX?: (z: number) => number;
+  /** Dekor di belakang dino masih kelihatan segini. */
+  readonly behind?: number;
+}
+
+export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts: DecorOptions = {}): Decor {
+  const half = opts.half ?? TRACK_HALF;
+  const margin = opts.margin ?? 1.4;
+  const centerX = opts.centerX ?? (() => 0);
+  const behind = opts.behind ?? BEHIND;
   const root = new THREE.Group();
   scene.add(root);
   const rnd = createRng(7);
@@ -117,7 +130,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1): Deco
           type: pick,
           index: counts[pick]++,
           baseZ: r * spacing + rnd() * spacing * 0.6,
-          x: side * (far ? 13 + rnd() * 9 : TRACK_HALF + 1.4 + rnd() * 4),
+          x: side * (far ? half + 9.7 + rnd() * 9 : half + margin + rnd() * 4),
           rotY: rnd() * Math.PI * 2,
           scale: s0 + rnd() * (s1 - s0),
         });
@@ -145,7 +158,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1): Deco
   );
 
   const strips = Array.from({ length: STRIP_POOL }, () => {
-    const s = buildStrip(theme);
+    const s = buildStrip(theme, half);
     root.add(s);
     return s;
   });
@@ -164,7 +177,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1): Deco
       for (const s of slots) {
         const loop = theme.decor[s.type].far ? farLoop : nearLoop;
         const z = (((s.baseZ - distance) % loop) + loop) % loop;
-        pos.set(s.x, 0, -(z - BEHIND));
+        pos.set(s.x + centerX(distance + z - behind), 0, -(z - behind));
         q.setFromAxisAngle(up, s.rotY);
         scl.setScalar(s.scale);
         m.compose(pos, q, scl);
@@ -177,10 +190,11 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1): Deco
 
       // strip berikutnya: kelipatan stripEvery (mulai di 0.6 × stripEvery)
       const first = theme.stripEvery * 0.6;
-      const k0 = Math.max(0, Math.ceil((distance - BEHIND - STRIP_DEPTH - first) / theme.stripEvery));
+      const k0 = Math.max(0, Math.ceil((distance - behind - STRIP_DEPTH - first) / theme.stripEvery));
       strips.forEach((st, i) => {
         const z = first + (k0 + i) * theme.stripEvery;
         st.position.z = -(z - distance);
+        st.position.x = centerX(z);
         st.visible = z - distance < 90;
       });
     },

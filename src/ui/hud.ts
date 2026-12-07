@@ -1,9 +1,13 @@
 import { CONFIG } from '../logic/config';
 import { DINOS, SA_METER_MAX } from '../logic/dinos';
+import { freeProgress, type FreeGame } from '../logic/free/freeGame';
 import { countdownValue, progress, type GameState } from '../logic/game';
 
 export interface Hud {
-  update(s: GameState): void;
+  /** Mode lane (GameState) atau mode bebas (FreeGame). */
+  update(s: GameState | FreeGame): void;
+  /** Timer mode bebas (detik, m:ss, merah ≤ 10 dtk); null = sembunyi. */
+  setTimer(sec: number | null): void;
   setFps(fps: number | null): void;
   showOverlay(opts: { title: string; subtitle?: string; button: string; onPress: () => void; alt?: OverlayButton | readonly OverlayButton[]; extra?: HTMLElement }): void;
   hideOverlay(): void;
@@ -25,6 +29,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
     <div class="top">
       <div class="col"><div class="hearts" aria-label="nyawa"></div><div class="eggs" aria-label="telur">🥚 0</div></div>
       <div class="bar"><div class="seg"><div></div></div><div class="seg"><div></div></div><div class="seg w3"><div></div></div></div>
+      <div class="timer" hidden></div>
       <button class="pause" type="button" aria-label="Jeda">⏸</button>
     </div>
     <div class="sa">
@@ -56,6 +61,8 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
     onPause();
   });
 
+  const timer = root.querySelector<HTMLDivElement>('.timer')!;
+  let lastTimer = '';
   let lastHearts = -1;
   let lastPct = -1;
   let lastCount: number | null = null;
@@ -77,10 +84,11 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
         eggsEl.textContent = `🥚 ${lastEggs}`;
       }
       eggsEl.hidden = s.eggs.length === 0;
-      const pct = Math.round(progress(s) * 1000) / 10;
+      const prog = 'distance' in s ? progress(s) : freeProgress(s);
+      const pct = Math.round(prog * 1000) / 10;
       if (pct !== lastPct) {
         lastPct = pct;
-        const p3 = progress(s) * 3;
+        const p3 = prog * 3;
         segFills.forEach((f, i) => (f.style.width = `${Math.min(1, Math.max(0, p3 - i)) * 100}%`));
       }
       if (s.wave !== lastWave) {
@@ -105,6 +113,14 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
         // elemen baru tiap angka biar animasi pop keulang
         countdown.innerHTML = c === null ? '' : `<span>${c}</span>`;
       }
+    },
+    setTimer(sec) {
+      const t = sec === null ? '' : `${Math.floor(Math.ceil(sec) / 60)}:${String(Math.ceil(sec) % 60).padStart(2, '0')}${sec <= 10 ? '!' : ''}`;
+      if (t === lastTimer) return;
+      lastTimer = t;
+      timer.hidden = sec === null;
+      timer.textContent = t.replace('!', '');
+      timer.classList.toggle('low', t.endsWith('!'));
     },
     setFps(v) {
       fps.textContent = v === null ? '' : `${v} fps`;

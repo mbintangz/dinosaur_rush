@@ -40,7 +40,10 @@ export function createPlayer(dino: DinoId = 'bronto'): PlayerState {
 }
 
 /** Tap = BA (kalau cooldown habis), tahan = SA (kalau meter penuh, lalu meter reset). */
-export function applyAttackCommand(p: PlayerState, c: 'ba' | 'sa'): { player: PlayerState; denied: boolean } {
+/** Field serangan yang dipakai bareng mode lane & mode bebas. */
+export type AttackFields = Pick<PlayerState, 'dino' | 'baT' | 'baCooldown' | 'saT' | 'meter'>;
+
+export function applyAttackCommand<P extends AttackFields>(p: P, c: 'ba' | 'sa'): { player: P; denied: boolean } {
   const def = DINOS[p.dino];
   if (c === 'ba') {
     if (p.baCooldown > 0 || p.baT !== null) return { player: p, denied: false };
@@ -50,7 +53,7 @@ export function applyAttackCommand(p: PlayerState, c: 'ba' | 'sa'): { player: Pl
   return { player: { ...p, saT: 0, meter: 0 }, denied: false };
 }
 
-export function activeAttack(p: PlayerState): { def: AttackDef; t: number; kind: 'ba' | 'sa' } | null {
+export function activeAttack(p: AttackFields): { def: AttackDef; t: number; kind: 'ba' | 'sa' } | null {
   const def = DINOS[p.dino];
   if (p.saT !== null) return { def: def.sa, t: p.saT, kind: 'sa' };
   if (p.baT !== null) return { def: def.ba, t: p.baT, kind: 'ba' };

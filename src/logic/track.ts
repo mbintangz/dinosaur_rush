@@ -22,7 +22,7 @@ export const DEFAULT_KIND_WEIGHTS: Readonly<Record<ObstacleKind, number>> = { ro
 const KIND_ORDER: readonly ObstacleKind[] = ['rock', 'block', 'low', 'high'];
 const MAX_P_DOUBLE = 0.85;
 
-function pickKind(r: number, weights: Readonly<Record<ObstacleKind, number>>): ObstacleKind {
+export function pickKind(r: number, weights: Readonly<Record<ObstacleKind, number>>): ObstacleKind {
   const total = KIND_ORDER.reduce((a, k) => a + weights[k], 0);
   let acc = 0;
   for (const kind of KIND_ORDER) {

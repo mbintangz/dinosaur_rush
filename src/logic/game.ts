@@ -175,7 +175,7 @@ export function startCountdown(s: GameState): GameState {
 }
 
 /** Angka yang ditampilkan (3, 2, 1), atau null kalau bukan hitung mundur. */
-export function countdownValue(s: GameState): number | null {
+export function countdownValue(s: { readonly status: string; readonly countdownT: number }): number | null {
   if (s.status !== 'countdown') return null;
   return Math.max(1, Math.ceil(s.countdownT / CONFIG.countdownStep - 1e-9));
 }
@@ -192,7 +192,7 @@ function avoids(p: PlayerState, o: Obstacle): boolean {
   }
 }
 
-type Attack = NonNullable<ReturnType<typeof activeAttack>>;
+export type Attack = NonNullable<ReturnType<typeof activeAttack>>;
 
 function targetLanes(lane: Lane, atk: Attack): Lane[] {
   if (atk.def.lanes === 'self') return [lane];
@@ -200,7 +200,7 @@ function targetLanes(lane: Lane, atk: Attack): Lane[] {
 }
 
 /** Apakah serangan "kena" di step ini: terus-menerus, atau saat waktu serangan melewati momen strike. */
-function strikesNow(atk: Attack, t0: number, t1: number): boolean {
+export function strikesNow(atk: Attack, t0: number, t1: number): boolean {
   if (atk.def.strikes === 'continuous') return true;
   return atk.def.strikes.some((s) => t0 <= s && s < t1);
 }

@@ -17,6 +17,8 @@ export interface StageDef {
   readonly theme: ThemeId;
   /** Telur emas di track (≈1.6× target misi telur). */
   readonly eggCount: number;
+  /** Batas waktu mode bebas (dtk). */
+  readonly timeLimit: number;
 }
 
 /** Keputusan Rukia, Sprint 4. Kesulitan naik lewat panjang, campuran, dan baris ganda; kecepatan tetap. */
@@ -31,6 +33,7 @@ export const STAGES: Record<Exclude<StageId, 'tutorial'>, StageDef> = {
     pDoubleBonus: 0,
     theme: 'land',
     eggCount: 64,
+    timeLimit: 120,
   },
   dirt: {
     id: 'dirt',
@@ -42,6 +45,7 @@ export const STAGES: Record<Exclude<StageId, 'tutorial'>, StageDef> = {
     pDoubleBonus: 0.05,
     theme: 'dirt',
     eggCount: 96,
+    timeLimit: 165,
   },
   forest: {
     id: 'forest',
@@ -53,6 +57,7 @@ export const STAGES: Record<Exclude<StageId, 'tutorial'>, StageDef> = {
     pDoubleBonus: 0.1,
     theme: 'forest',
     eggCount: 128,
+    timeLimit: 210,
   },
 };
 
