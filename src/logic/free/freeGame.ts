@@ -1,20 +1,28 @@
 import { CONFIG } from '../config';
 import { DINOS, METER_PER_PASS, METER_PER_ROCK, SA_METER_MAX, type AttackDef, type DinoId } from '../dinos';
 import { strikesNow, type RunStats, type Status } from '../game';
+import type { RunResult } from '../missions';
 import { activeAttack } from '../player';
 import { STAGES, type StageId } from '../stages';
 import { waveAt, waveBounds, type WaveIndex } from '../waves';
 import { blocks, circleHitsBox, type FreeObstacle } from './collide';
 import { FREE, FREE_WAVES } from './config';
-import { generateField, generateFreeEggs, type FreeEgg } from './field';
+import { FREE_EGG_SET, generateField, generateFreeEggs, type FreeEgg } from './field';
 import { createMap, type RallyMap } from './map';
 import { applyFreeAction, createFreePlayer, isAirborneFree, isSlidingFree, steer, type FreeAction, type FreePlayer } from './mover';
 
 export type FreeStatus = Status | 'timeUp';
 export type FreeStageId = Exclude<StageId, 'tutorial'>;
 
+/** eggs sudah termasuk bonus set x2; sets = jumlah set lengkap. */
+export interface FreeRunStats extends RunStats {
+  readonly sets: number;
+}
+
 export interface FreeEvent {
-  readonly type: 'hit' | 'break' | 'egg' | 'waveStart' | 'waveFailed' | 'finished' | 'timeUp' | 'baStart' | 'saStart' | 'saDenied' | 'bigHead';
+  readonly type: 'hit' | 'break' | 'egg' | 'waveStart' | 'waveFailed' | 'finished' | 'timeUp' | 'baStart' | 'saStart' | 'saDenied' | 'bigHead' | 'setComplete';
+  /** setComplete: nomor set. */
+  readonly set?: number;
   /** bigHead: lama kepala raksasa (dtk). */
   readonly t?: number;
   readonly x?: number;
@@ -41,6 +49,7 @@ export interface FreeSnapshot {
   readonly collected: ReadonlySet<number>;
   readonly eggs: number;
   readonly rocks: number;
+  readonly sets: number;
 }
 
 export interface FreeGame {
@@ -63,7 +72,7 @@ export interface FreeGame {
   /** Jumlah rintangan (terurut z) yang sudah dilewati maxZ. */
   readonly passedCount: number;
   readonly collected: ReadonlySet<number>;
-  readonly runStats: RunStats;
+  readonly runStats: FreeRunStats;
   readonly waveSnapshot: FreeSnapshot;
 }
 
@@ -97,8 +106,8 @@ export function createFreeGame(seed: number, dino: DinoId, stage: FreeStageId, l
     brokenIds: new Set(),
     passedCount: 0,
     collected: new Set(),
-    runStats: { eggs: 0, rocks: 0, hits: 0 },
-    waveSnapshot: { wave: 0, z: 0, meter: 0, timeLeft: def.timeLimit, hitIds: new Set(), brokenIds: new Set(), passedCount: 0, collected: new Set(), eggs: 0, rocks: 0 },
+    runStats: { eggs: 0, rocks: 0, hits: 0, sets: 0 },
+    waveSnapshot: { wave: 0, z: 0, meter: 0, timeLeft: def.timeLimit, hitIds: new Set(), brokenIds: new Set(), passedCount: 0, collected: new Set(), eggs: 0, rocks: 0, sets: 0 },
   };
 }
 
@@ -140,7 +149,7 @@ export function retryFreeWave(s: FreeGame): FreeGame {
     brokenIds: snap.brokenIds,
     passedCount: snap.passedCount,
     collected: snap.collected,
-    runStats: { ...s.runStats, eggs: snap.eggs, rocks: snap.rocks },
+    runStats: { ...s.runStats, eggs: snap.eggs, rocks: snap.rocks, sets: snap.sets },
     wave: snap.wave,
     announcedWave: snap.wave - 1,
     status: 'countdown',
@@ -203,7 +212,8 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
   const length = s.map.length;
 
   let { hitIds, brokenIds, collected, maxZ, passedCount } = s;
-  let { rocks, hits } = s.runStats;
+  let { rocks, hits, sets } = s.runStats;
+  let bonus = 0;
   let failed = false;
 
   for (let i = 0; i < n && !failed; i++) {
@@ -254,6 +264,13 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
       if (collected.has(e.id) || Math.hypot(e.x - player.x, e.z - player.z) >= r + EGG_R) continue;
       collected = new Set(collected).add(e.id);
       events.push({ type: 'egg', eggId: e.id, x: e.x, z: e.z });
+      // set lengkap (5/5) = x2: +5 telur bonus
+      const mates = s.eggs.filter((q) => q.set === e.set);
+      if (mates.length === FREE_EGG_SET && mates.every((q) => collected.has(q.id))) {
+        bonus += FREE_EGG_SET;
+        sets++;
+        events.push({ type: 'setComplete', set: e.set, x: e.x, z: e.z });
+      }
     }
 
     // lewat bersih = +meter, sekali per rintangan
@@ -268,7 +285,7 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
   let wave = s.wave;
   let announcedWave = s.announcedWave;
   let waveSnapshot = s.waveSnapshot;
-  const runStats: RunStats = { eggs: s.runStats.eggs + (collected.size - s.collected.size), rocks, hits };
+  const runStats: FreeRunStats = { eggs: s.runStats.eggs + (collected.size - s.collected.size) + bonus, rocks, hits, sets };
 
   if (failed) {
     status = 'waveFailed';
@@ -290,6 +307,7 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
         collected,
         eggs: runStats.eggs,
         rocks: runStats.rocks,
+        sets: runStats.sets,
       };
     }
     if (player.z >= length) {
@@ -306,3 +324,9 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
 
 /** Progres 0..1 buat HUD. */
 export const freeProgress = (s: FreeGame): number => Math.min(1, s.maxZ / s.map.length);
+
+/** Hasil run buat misi + save. */
+export function freeResult(s: FreeGame): RunResult {
+  const r = s.runStats;
+  return { finished: s.status === 'finished', dino: s.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits, timeLeft: s.timeLeft };
+}

@@ -28,9 +28,13 @@ export interface Settings {
   readonly quality: QualitySetting;
   /** Tier hasil ukur FPS (diingat kalau quality 'auto'). */
   readonly tier?: Tier;
+  /** Kurangi goyang kamera + getar mati (S13). */
+  readonly reduceMotion?: boolean;
+  /** Tombol BA/SA di kiri bawah (S13). */
+  readonly leftHanded?: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { music: true, sfx: true, quality: 'auto' };
+export const DEFAULT_SETTINGS: Settings = { music: true, sfx: true, quality: 'auto', reduceMotion: false, leftHanded: false };
 
 export interface SaveV1 {
   readonly version: 1;
@@ -61,7 +65,14 @@ function parseSettings(x: unknown): Settings {
   if (!isObj(x)) return DEFAULT_SETTINGS;
   const quality: QualitySetting = x.quality === 'high' || x.quality === 'low' ? x.quality : 'auto';
   const tier = x.tier === 'high' || x.tier === 'mid' || x.tier === 'low' ? x.tier : undefined;
-  return { music: x.music !== false, sfx: x.sfx !== false, quality, ...(tier ? { tier } : {}) };
+  return {
+    music: x.music !== false,
+    sfx: x.sfx !== false,
+    quality,
+    ...(tier ? { tier } : {}),
+    reduceMotion: x.reduceMotion === true,
+    leftHanded: x.leftHanded === true,
+  };
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);

@@ -300,7 +300,7 @@ function pause() {
   if (state.stageId !== 'tutorial') {
     extra = document.createElement('div');
     const r = state.runStats;
-    createMissionList(extra).render(state.stageId, { dino: state.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits }, save.stars[state.stageId]);
+    createMissionList(extra).render(state.stageId, { dino: state.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits, timeLeft: 0 }, save.stars[state.stageId]);
   }
   const box = document.createElement('div');
   box.className = 'pause-extra';
@@ -446,7 +446,7 @@ const results = createResults(document.querySelector('#overlay')!);
 function finishStage(st: MissionStage) {
   const r = state.runStats;
   save = loadSave(kv); // QA S2–5 L4: ambil ulang (tab lain mungkin udah nyimpen bintang)
-  const res = evaluateRun(st, { finished: true, dino: state.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits });
+  const res = evaluateRun(st, { finished: true, dino: state.player.dino, eggs: r.eggs, rocks: r.rocks, hits: r.hits, timeLeft: 0 });
   const hadStars = save.stars[st];
   const out = applyResult(save, st, res, r.eggs);
   save = out.save;

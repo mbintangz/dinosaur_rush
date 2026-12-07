@@ -130,21 +130,24 @@ export function generateFreeEggs(seed: number, map: RallyMap, obs: readonly Free
   const hi = Math.max(lo + 1, map.length - EGG_MARGIN - span);
   const seg = (hi - lo) / sets;
   const lim = FREE.halfWidth - 1;
-  const placed: { z: number; off: number }[] = [];
-  const free = (z: number, off: number) => {
+  // Satu set = 5 telur di satu garis lurus (x tetap) yang bebas rintangan buat badan pemain → selalu bisa x2.
+  const placed: { z: number; x: number }[] = [];
+  const free = (z: number, x: number) => {
     for (let i = 0; i < FREE_EGG_SET; i++) {
       const ez = z + i * FREE_EGG_SPACING;
-      const ex = map.centerX(ez) + off;
-      if (obs.some((o) => Math.abs(o.z - ez) < 4 && boxDist(ex, ez, o) < FREE_EGG_CLEARANCE)) return false;
+      if (Math.abs(x - map.centerX(ez)) > lim) return false;
+      if (obs.some((o) => Math.abs(o.z - ez) < o.hd + 4 && boxDist(x, ez, o) < FREE_EGG_CLEARANCE)) return false;
     }
-    return placed.every((p) => Math.abs(p.z - z) > span + FREE_EGG_SPACING || Math.abs(p.off - off) > 2);
+    const near = obs.filter((o) => o.z + o.hd > z - 2 && o.z - o.hd < z + span + 2);
+    for (let ez = z - 1; ez <= z + span + 1; ez += 0.25) if (near.some((o) => boxDist(x, ez, o) < FREE.playerRadius)) return false;
+    return placed.every((p) => Math.abs(p.z - z) > span + FREE_EGG_SPACING || Math.abs(p.x - x) > 2);
   };
   for (let k = 0; k < sets; k++) {
     for (let a = 0; a < 400; a++) {
       const z = Math.round((a < 60 ? lo + seg * (k + rnd()) : lo + (hi - lo) * rnd()) * 2) / 2;
-      const off = Math.round((rnd() * 2 - 1) * lim * 2) / 2;
-      if (free(z, off)) {
-        placed.push({ z, off });
+      const x = Math.round((map.centerX(z + span / 2) + (rnd() * 2 - 1) * (lim - 0.5)) * 2) / 2;
+      if (free(z, x)) {
+        placed.push({ z, x });
         break;
       }
     }
@@ -153,10 +156,7 @@ export function generateFreeEggs(seed: number, map: RallyMap, obs: readonly Free
   const out: FreeEgg[] = [];
   let id = 1;
   placed.forEach((p, set) => {
-    for (let i = 0; i < FREE_EGG_SET && out.length < count; i++) {
-      const z = p.z + i * FREE_EGG_SPACING;
-      out.push({ id: id++, x: map.centerX(z) + p.off, z, set });
-    }
+    for (let i = 0; i < FREE_EGG_SET && out.length < count; i++) out.push({ id: id++, x: p.x, z: p.z + i * FREE_EGG_SPACING, set });
   });
   return out.sort((a, b) => a.z - b.z);
 }
