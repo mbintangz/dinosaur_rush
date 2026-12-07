@@ -4,7 +4,7 @@
   {
    "file": "dino_bronto.glb",
    "kind": "dino",
-   "triangles": 5736,
+   "triangles": 5776,
    "clips": [
     "idle",
     "run",
@@ -14,12 +14,12 @@
     "sa",
     "hit"
    ],
-   "bytes": 371620
+   "bytes": 374212
   },
   {
    "file": "dino_stego.glb",
    "kind": "dino",
-   "triangles": 4712,
+   "triangles": 3832,
    "clips": [
     "idle",
     "run",
@@ -29,7 +29,7 @@
     "sa",
     "hit"
    ],
-   "bytes": 290972
+   "bytes": 248164
   },
   {
    "file": "dino_trex.glb",

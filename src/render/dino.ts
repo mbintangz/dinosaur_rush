@@ -130,7 +130,7 @@ function taperTube(points: V3[], r0: number, r1: number, seg = 12, rad = 10): TH
 
 /** Kotak bevel yang menyempit ke depan (-z): bentuk "wedge" kepala T-Rex. */
 function wedge(w: number, h: number, d: number, front: number, drop: number): THREE.BufferGeometry {
-  const g = new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.4);
+  const g = new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.48);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const f = 0.5 - p.getZ(i) / d; // 0 belakang, 1 depan
@@ -149,17 +149,19 @@ function wedge(w: number, h: number, d: number, front: number, drop: number): TH
 
 /** Lempeng punggung Stego: daun tebal yang ujungnya runcing. */
 function plateGeo(): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(1, 8, 8);
+  // layang-layang pipih: titik terlebar di bawah tengah, ujung atas runcing
+  const g = new THREE.SphereGeometry(1, 4, 4);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
-    if (y > 0) {
-      const narrow = 1 - y * 0.75;
-      p.setXYZ(i, p.getX(i) * narrow, y * (1 + 0.5 * y), p.getZ(i) * narrow);
-    }
+    p.setY(i, y > 0 ? y * 1.25 : y * 0.55);
   }
-  g.computeVertexNormals();
-  return g;
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  const merged = mergeVertices(g, 1e-4);
+  g.dispose();
+  merged.computeVertexNormals();
+  return merged;
 }
 
 const sphere = (r: number, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
@@ -275,7 +277,7 @@ function bake(group: THREE.Group, id: DinoId): { meshes: THREE.SkinnedMesh[]; ma
         if (pal.stripes && n.y + n.z > 0.2 && Math.sin((p.z * 0.8 - p.y * 0.6) * 9) > 0.35) c.lerp(stripeDark, 0.7 * smooth(0.2, 0.7, n.y + n.z));
       } else if (tint === 'limb') c.copy(col.body).lerp(col.back, smooth(0.2, 0.95, n.y));
       else if (tint === 'belly') c.copy(col.belly);
-      else if (tint === 'accent') c.copy(col.accent).lerp(col.accentTip, smooth(0.2, 1, (localY.getY(i) - y0) / Math.max(1e-6, y1 - y0)));
+      else if (tint === 'accent') c.copy(col.accent).lerp(col.accentTip, smooth(0.55, 1, (localY.getY(i) - y0) / Math.max(1e-6, y1 - y0)));
       else c.copy(fixed[tint]);
       if (tint !== 'glint' && tint !== 'sclera' && tint !== 'iris') {
         // AO murah: makin dekat tanah makin gelap, permukaan yang menghadap bawah agak gelap
@@ -345,7 +347,8 @@ function buildBronto(): Rig {
   }
 
   const neckPivot = bone(rig, 0, 1.2, -0.6);
-  part(neckPivot, taperTube([[0, -0.2, 0.2], [0, 0.25, -0.05], [0, 0.6, -0.05], [0, 0.85, -0.28], [0, 0.97, -0.45]], 0.3, 0.17, 12, 10), 'skin');
+  part(neckPivot, sphere(0.3, 10, 6), 'skin', [0, -0.22, 0.24]);
+  part(neckPivot, taperTube([[0, -0.3, 0.32], [0, 0.25, -0.05], [0, 0.6, -0.05], [0, 0.85, -0.28], [0, 0.97, -0.45]], 0.3, 0.17, 12, 10), 'skin');
   const head = bone(neckPivot, 0, 0.98, -0.5);
   part(head, sphere(0.3, 16, 12), 'skin', [0, 0.02, 0.02], [0, 0, 0], [0.95, 0.85, 1.15]);
   part(head, sphere(0.24, 14, 10), 'skin', [0, -0.05, -0.24], [0, 0, 0], [1, 0.78, 1.1]);
@@ -361,7 +364,7 @@ function buildBronto(): Rig {
 
   // bola guling: badan + sabuk perut + mata, muncul saat SA
   const ball = bone(root, 0, 0.85, 0);
-  part(ball, sphere(0.85, 14, 10), 'skin');
+  part(ball, sphere(0.85, 12, 9), 'skin');
   part(ball, new THREE.TorusGeometry(0.86, 0.11, 6, 24), 'belly', [0, 0, 0], [0, Math.PI / 2, 0]);
   addEyes(ball, 0.26, 0.25, -0.72, 0.12);
   return { group, rig, head, legs, tail, neckPivot, ball };
@@ -376,7 +379,7 @@ function buildTrex(): Rig {
   part(rig, sphere(0.42, 12, 10), 'belly', [0, 1.02, -0.28], [0.35, 0, 0], [0.82, 1.05, 0.62]);
 
   const head = bone(rig, 0, 1.9, -0.5);
-  part(head, wedge(0.95, 0.66, 1.15, 0.72, 0.06), 'skin', [0, 0.05, -0.25]);
+  part(head, wedge(0.95, 0.66, 1.15, 0.66, 0.06), 'skin', [0, 0.05, -0.25]);
   for (const side of [-1, 1]) part(head, sphere(0.1, 8, 6), 'skin', [side * 0.3, 0.3, -0.3], [0, 0, side * 0.25], [1.2, 0.45, 1.5]);
   addEyes(head, 0.36, 0.2, -0.3, 0.12);
   addNostrils(head, 0.11, 0.16, -0.83, 0.03);
@@ -422,7 +425,7 @@ function buildStego(): Rig {
       const z = -0.66 + i * 0.32 + side * 0.08;
       const top = torsoC[1] + torsoR[1] * Math.sqrt(Math.max(0, 1 - (z / torsoR[2]) ** 2));
       const h = 0.3 * size;
-      part(rig, plate.clone(), 'accent', [side * 0.1, top + h * 0.55, z], [0, 0, side * 0.2], [0.05, h, 0.24 * size], 1.15);
+      part(rig, plate.clone(), 'accent', [side * 0.1, top + h * 0.45, z], [0, 0, side * 0.3], [0.045, h, 0.26 * size], 0.9);
     }
   plate.dispose();
 
