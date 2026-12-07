@@ -29,6 +29,17 @@ export const setLook = (l: Look) => {
 };
 export const getLook = (): Look => look;
 
+let patterns = true;
+/** false = tanpa pola noise (renderer software / CI): fragment shader jauh lebih murah. */
+export const setPatterns = (on: boolean) => {
+  patterns = on;
+};
+
+/** Renderer software (SwiftShader / llvmpipe di CI & emulator) nggak kuat shader per-pixel yang berat. */
+export function isSoftwareRenderer(name: string | null | undefined): boolean {
+  return !!name && /swiftshader|llvmpipe|softpipe|software/i.test(name);
+}
+
 /** Uniform bareng semua material makhluk (rim light ikut mood wave, PR C). */
 export const mood = {
   rimColor: { value: new THREE.Color(0xffffff) },
@@ -128,7 +139,7 @@ const FRAG_EMISSIVE = /* glsl */ `
 function inject(mat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial, o: SurfaceOpts): void {
   const pattern = o.pattern ?? 'none';
   const defines: Record<string, string> = {};
-  if (pattern !== 'none') defines.SURF_PATTERN = '';
+  if (pattern !== 'none' && patterns) defines.SURF_PATTERN = '';
   if (o.countershade) defines.SURF_COUNTER = '';
   if (!Object.keys(defines).length) return;
   mat.defines = { ...(mat.defines ?? {}), ...defines };
