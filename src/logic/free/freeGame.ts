@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import { METER_PER_PASS, METER_PER_ROCK, SA_METER_MAX, type DinoId } from '../dinos';
+import { DINOS, METER_PER_PASS, METER_PER_ROCK, SA_METER_MAX, type AttackDef, type DinoId } from '../dinos';
 import { strikesNow, type RunStats, type Status } from '../game';
 import { activeAttack } from '../player';
 import { STAGES, type StageId } from '../stages';
@@ -14,7 +14,9 @@ export type FreeStatus = Status | 'timeUp';
 export type FreeStageId = Exclude<StageId, 'tutorial'>;
 
 export interface FreeEvent {
-  readonly type: 'hit' | 'break' | 'egg' | 'waveStart' | 'waveFailed' | 'finished' | 'timeUp' | 'baStart' | 'saStart' | 'saDenied';
+  readonly type: 'hit' | 'break' | 'egg' | 'waveStart' | 'waveFailed' | 'finished' | 'timeUp' | 'baStart' | 'saStart' | 'saDenied' | 'bigHead';
+  /** bigHead: lama kepala raksasa (dtk). */
+  readonly t?: number;
   readonly x?: number;
   readonly z?: number;
   readonly wave?: WaveIndex;
@@ -146,15 +148,23 @@ export function retryFreeWave(s: FreeGame): FreeGame {
   };
 }
 
-/** Rintangan di kotak depan heading: maju reachMin..reachAhead, setengah lebar 1 (self) / 3 (self+adjacent). */
-function inAttackBox(p: FreePlayer, o: FreeObstacle, reachMin: number, reachAhead: number, half: number): boolean {
+/** Overlap minimal (u) ke samping supaya rintangan dihitung kena (rintangan cuma nyerempet = nggak pecah). */
+const MIN_OVERLAP = 0.5;
+
+/** Rintangan kena area serangan: box di depan heading (maju reachMin..reachAhead) atau lingkaran di sekeliling dino. */
+export function inAttackArea(p: Pick<FreePlayer, 'x' | 'z' | 'heading'>, o: FreeObstacle, def: AttackDef): boolean {
   const dx = o.x - p.x;
   const dz = o.z - p.z;
+  if (def.area.kind === 'circle') {
+    const ex = Math.max(Math.abs(dx) - o.hw, 0);
+    const ez = Math.max(Math.abs(dz) - o.hd, 0);
+    return Math.hypot(ex, ez) <= def.area.radius;
+  }
   const s = Math.sin(p.heading);
   const c = Math.cos(p.heading);
   const fwd = dx * s + dz * c;
   const side = dx * c - dz * s;
-  return fwd >= reachMin && fwd <= reachAhead + o.hd && Math.abs(side) <= half + o.hw;
+  return fwd >= (def.reachMin ?? 0) && fwd <= def.reachAhead + o.hd && Math.abs(side) <= def.area.halfWidth + o.hw - MIN_OVERLAP;
 }
 
 export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: FreeGame; events: FreeEvent[] } {
@@ -179,7 +189,10 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
     player = r.player;
     if (r.denied) events.push({ type: 'saDenied' });
     else if (a === 'ba' && before.baT === null && player.baT === 0) events.push({ type: 'baStart' });
-    else if (a === 'sa' && player.saT === 0) events.push({ type: 'saStart' });
+    else if (a === 'sa' && player.saT === 0) {
+      events.push({ type: 'saStart' });
+      if (player.dino === 'trex') events.push({ type: 'bigHead', t: DINOS.trex.sa.duration });
+    }
   }
 
   const wf = FREE_WAVES[s.wave].speedFactor;
@@ -201,12 +214,11 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
 
     // serangan: pecahin rintangan di kotak depan heading
     if (atk && strikesNow(atk, atk.t, atk.t + h)) {
-      const half = atk.def.lanes === 'self' ? 1 : 3;
       for (let k = from; k < s.obstacles.length && s.obstacles[k].z <= player.z + NEAR; k++) {
         const o = s.obstacles[k];
         if (brokenIds.has(o.id) || hitIds.has(o.id)) continue;
         if (atk.def.breaks !== 'all' && o.kind !== 'rock') continue;
-        if (!inAttackBox(prev, o, atk.def.reachMin ?? 0, atk.def.reachAhead, half)) continue;
+        if (!inAttackArea(prev, o, atk.def)) continue;
         brokenIds = new Set(brokenIds).add(o.id);
         if (o.kind === 'rock') rocks++;
         events.push({ type: 'break', obstacleId: o.id, x: o.x, z: o.z });
