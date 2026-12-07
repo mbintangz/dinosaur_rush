@@ -196,3 +196,4 @@ export function setSurfaceOffset(mat: THREE.Material, x: number, y: number, z: n
   const w = (v: number) => v - Math.floor(v / period) * period;
   u.uSurfOffset.value.set(w(x), w(y), w(z));
 }
+
