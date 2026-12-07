@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon } from './materials';
+import { surface, WORLD } from './materials';
 
 // Siluet tiap jenis sama di semua tema (block = tinggi lebar, low = pendek, high = gapura,
 // rock = tumpukan retak) supaya pemain tetap langsung baca; cuma bahan & warna yang ganti.
@@ -8,12 +8,12 @@ import { toon } from './materials';
 
 export function buildBoulder(): THREE.Object3D {
   const g = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), toon(0x8d8a86));
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), surface(0x8d8a86, WORLD));
   rock.scale.set(1, 1.1, 0.9);
   rock.position.y = 0.85;
   rock.rotation.set(0.3, 0.5, 0);
   g.add(rock);
-  const chip = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), toon(0x6f6b66));
+  const chip = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), surface(0x6f6b66, WORLD));
   chip.position.set(0.55, 0.3, 0.2);
   g.add(chip);
   return g;
@@ -21,12 +21,12 @@ export function buildBoulder(): THREE.Object3D {
 
 export function buildLog(): THREE.Object3D {
   const g = new THREE.Group();
-  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.7, 12), toon(0x8a5a2b));
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.7, 12), surface(0x8a5a2b, WORLD));
   log.rotation.z = Math.PI / 2;
   log.position.y = 0.34;
   g.add(log);
   for (const side of [-1, 1]) {
-    const ring = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), toon(0xe0b075));
+    const ring = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), surface(0xe0b075, WORLD));
     ring.rotation.y = (side * Math.PI) / 2;
     ring.position.set(0.851 * side, 0.34, 0);
     g.add(ring);
@@ -36,8 +36,8 @@ export function buildLog(): THREE.Object3D {
 
 export function buildVineArch(): THREE.Object3D {
   const g = new THREE.Group();
-  const wood = toon(0x6b4a2a);
-  const leaf = toon(0x2e9e48);
+  const wood = surface(0x6b4a2a, WORLD);
+  const leaf = surface(0x2e9e48, WORLD);
   for (const side of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.1, 8), wood);
     post.position.set(0.85 * side, 1.05, 0);
@@ -58,8 +58,8 @@ export function buildVineArch(): THREE.Object3D {
 /** Tumpukan 3 batu bulat abu-cokelat dengan retakan: tanda "bisa dipecahin". */
 export function buildRockPile(): THREE.Object3D {
   const g = new THREE.Group();
-  const stone = toon(0x9c8b78);
-  const crack = toon(0x4a3f35);
+  const stone = surface(0x9c8b78, WORLD);
+  const crack = surface(0x4a3f35, WORLD);
   for (const [x, y, z, r] of [
     [-0.35, 0.38, 0, 0.42],
     [0.38, 0.34, 0.08, 0.38],
@@ -81,7 +81,7 @@ export function buildRockPile(): THREE.Object3D {
 /** Tumpukan batu berlumut (land). */
 export function buildMossyPile(): THREE.Object3D {
   const g = buildRockPile();
-  const moss = toon(0x5fb24a);
+  const moss = surface(0x5fb24a, WORLD);
   for (const [x, y, z] of [
     [-0.35, 0.7, 0],
     [0.02, 1.13, -0.02],
@@ -103,7 +103,7 @@ export function buildSandstonePillar(): THREE.Object3D {
   for (let i = 0; i < 3; i++) {
     const h = 0.62 - i * 0.06;
     const w = 1.5 - i * 0.18;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.9 - i * 0.08), toon(cols[i]));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.9 - i * 0.08), surface(cols[i]));
     m.position.y = y + h / 2;
     m.rotation.y = (i - 1) * 0.12;
     g.add(m);
@@ -114,7 +114,7 @@ export function buildSandstonePillar(): THREE.Object3D {
 
 export function buildDeadTrunk(): THREE.Object3D {
   const g = new THREE.Group();
-  const bleached = toon(0xcfc2a8);
+  const bleached = surface(0xcfc2a8, WORLD);
   const log = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 1.75, 7), bleached);
   log.rotation.z = Math.PI / 2;
   log.position.y = 0.34;
@@ -133,8 +133,8 @@ export function buildDeadTrunk(): THREE.Object3D {
 
 export function buildRopeVine(): THREE.Object3D {
   const g = new THREE.Group();
-  const wood = toon(0x8b6a43);
-  const rope = toon(0xb98b4e);
+  const wood = surface(0x8b6a43, WORLD);
+  const rope = surface(0xb98b4e, WORLD);
   for (const side of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.1, 6), wood);
     post.position.set(0.85 * side, 1.05, 0);
@@ -157,8 +157,8 @@ export function buildRopeVine(): THREE.Object3D {
 
 export function buildClayPile(): THREE.Object3D {
   const g = new THREE.Group();
-  const clay = toon(0xc0643a);
-  const crack = toon(0x5a2a17);
+  const clay = surface(0xc0643a, WORLD);
+  const crack = surface(0x5a2a17, WORLD);
   for (const [x, y, z, r] of [
     [-0.36, 0.36, 0, 0.42],
     [0.37, 0.33, 0.05, 0.38],
@@ -182,12 +182,12 @@ export function buildClayPile(): THREE.Object3D {
 
 export function buildForestBoulder(): THREE.Object3D {
   const g = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.88, 0), toon(0x5d6460));
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.88, 0), surface(0x5d6460, WORLD));
   rock.scale.set(1, 1.05, 0.9);
   rock.position.y = 0.88;
   rock.rotation.set(0.2, 0.9, 0);
   g.add(rock);
-  const moss = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), toon(0x4f9a3c));
+  const moss = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), surface(0x4f9a3c, WORLD));
   moss.position.y = 1.35;
   moss.scale.set(1, 0.45, 0.9);
   g.add(moss);
@@ -196,11 +196,11 @@ export function buildForestBoulder(): THREE.Object3D {
 
 export function buildRottenLog(): THREE.Object3D {
   const g = new THREE.Group();
-  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1.7, 9), toon(0x5a3a22));
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1.7, 9), surface(0x5a3a22, WORLD));
   log.rotation.z = Math.PI / 2;
   log.position.y = 0.35;
   g.add(log);
-  const cap = toon(0xf2a541);
+  const cap = surface(0xf2a541, WORLD);
   for (const x of [-0.45, 0.1, 0.5]) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), cap);
     m.position.set(x, 0.66, 0.1);
@@ -211,9 +211,9 @@ export function buildRottenLog(): THREE.Object3D {
 
 export function buildVineCurtain(): THREE.Object3D {
   const g = new THREE.Group();
-  const wood = toon(0x4a3524);
-  const leaf = toon(0x2f7d32);
-  const leaf2 = toon(0x3e9a3a);
+  const wood = surface(0x4a3524, WORLD);
+  const leaf = surface(0x2f7d32, WORLD);
+  const leaf2 = surface(0x3e9a3a, WORLD);
   for (const side of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.2, 7), wood);
     post.position.set(0.85 * side, 1.1, 0);
@@ -233,9 +233,9 @@ export function buildVineCurtain(): THREE.Object3D {
 
 export function buildMushroomRocks(): THREE.Object3D {
   const g = buildRockPile();
-  const stem = toon(0xf3ead6);
-  const cap = toon(0xd9412f);
-  const dot = toon(0xffffff);
+  const stem = surface(0xf3ead6, WORLD);
+  const cap = surface(0xd9412f, WORLD);
+  const dot = surface(0xffffff, WORLD);
   for (const [x, z, s] of [
     [-0.55, 0.3, 1],
     [0.55, 0.25, 0.8],

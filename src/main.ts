@@ -5,6 +5,7 @@ import { CHASER } from './logic/chaser';
 import { DINO_IDS, SA_METER_MAX, type DinoId } from './logic/dinos';
 import { dinoPortraits } from './render/preview';
 import { createScene } from './render/scene';
+import { setLook } from './render/materials';
 import { createHud } from './ui/hud';
 import { createSelect } from './ui/select';
 import { createStageSelect } from './ui/stageSelect';
@@ -99,6 +100,11 @@ const KEYS: Record<TutorialStepId, string> = {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const hud = createHud(document.querySelector('#hud')!, document.querySelector('#overlay')!, document.querySelector('#countdown')!, () => pause());
+// Look (art bible v0.2): ?look=toon|lite|real buat A/B; HP yang ke-save tier low pakai 'lite'.
+{
+  const l = params.get('look');
+  setLook(l === 'toon' || l === 'lite' || l === 'real' ? l : save.settings.quality === 'low' || (save.settings.quality === 'auto' && save.settings.tier === 'low') ? 'lite' : 'real');
+}
 const view = createScene(canvas);
 const input = createInput(canvas);
 // ?debug=1 -> window.drView buat QA (cek kebocoran GPU saat ganti tema)

@@ -3,14 +3,15 @@ import { CONFIG } from '../logic/config';
 import type { GameState } from '../logic/game';
 import type { DinoId } from '../logic/dinos';
 import { activeAttack, isAirborne, isDucking, isStumbling, playerHeight, type Lane } from '../logic/player';
-import { createDino, createGltfDino, toonify, type DinoView } from './dino';
+import { createDino, createGltfDino, surfacify, DINO_SKIN, type DinoView } from './dino';
 import { getAsset } from './assets';
 import { dinoFile, EGG_FILE, obstacleFile, OBSTACLE_KINDS } from './assetContract';
 import type { Skins } from './obstacles';
 import { createFx } from './fx';
 import { createDanger } from './danger';
 import { createDust } from './dust';
-import { toon } from './materials';
+import { getLook, setSurfaceOffset, surface, surfaceMap } from './materials';
+import { createEnv, type SkyDef } from './env';
 import { createObstacleView } from './obstacles';
 import { createDecor } from './decor';
 import { createEggView } from './eggs';
@@ -47,7 +48,7 @@ function stripeTexture(t: Theme['track']): THREE.CanvasTexture {
 /** Dino dari aset glTF kalau ada & valid, kalau nggak model kode. */
 function makeDino(id: DinoId): DinoView {
   const a = getAsset(dinoFile(id));
-  return a ? createGltfDino(a) : createDino(id);
+  return a ? createGltfDino(a, DINO_SKIN[id]) : createDino(id);
 }
 
 /** Skin rintangan: glTF obs_<tema>_<jenis> kalau ada, kalau nggak builder kode tema itu. */
@@ -58,11 +59,29 @@ function skinsFor(theme: Theme): Skins {
     if (a)
       out[kind] = () => {
         const c = a.clone(true);
-        toonify(c);
+        surfacify(c, { pattern: 'stone', amp: 0.3, scale: 1.2 });
         return c;
       };
   }
   return out;
+}
+
+/** Bayangan bulat lembut (alpha radial), 64 px. */
+function blobTexture(): THREE.DataTexture {
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const dx = (x + 0.5) / n - 0.5;
+      const dy = (y + 0.5) / n - 0.5;
+      const r = Math.min(1, Math.hypot(dx, dy) * 2);
+      const a = Math.pow(1 - r, 1.6);
+      data.set([255, 255, 255, Math.round(a * 255)], (y * n + x) * 4);
+    }
+  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
 }
 
 function buildFinish(): THREE.Object3D {
@@ -87,7 +106,7 @@ function buildFinish(): THREE.Object3D {
   line.position.y = 0.02;
   g.add(line);
   for (const side of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.6, 8), toon(0xff7043));
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.6, 8), surface(0xff7043));
     post.position.set(((TRACK_WIDTH + 0.6) / 2) * side, 1.8, 0);
     g.add(post);
   }
@@ -114,7 +133,7 @@ export interface SceneView {
   /** Ganti tema stage (dekor & skin lama di-dispose). */
   setTheme(id: ThemeId, force?: boolean): void;
   /** Buat debug/QA: jumlah geometry & texture di GPU. */
-  memory(): { geometries: number; textures: number };
+  memory(): { geometries: number; textures: number; calls: number; triangles: number; programs: number };
   /** Aset glTF baru selesai dimuat: bangun ulang dino, skin & telur. */
   assetsReady(): void;
   /** Terapkan tier kualitas (pixel ratio, dekor, meteor, debu). */
@@ -126,6 +145,16 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   let theme: Theme = THEMES.land;
   renderer.setClearColor(theme.sky);
+  // Art bible v0.2: look 'real'/'lite' = tone mapping netral + env langit procedural; 'toon' = gaya lama (A/B).
+  const look = getLook();
+  const lit = look !== 'toon';
+  if (lit) {
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 0.9;
+  }
+  const env = createEnv(renderer);
+  const SUN_DIR: [number, number, number] = [4, 10, 3];
+  const skyOf = (t: Theme): SkyDef => ({ top: t.sky, horizon: t.fog, ground: t.bounce, sun: 0xfff1d6, sunDir: SUN_DIR });
 
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(theme.fog, theme.fogNear, theme.fogFar);
@@ -133,26 +162,41 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 120);
 
-  const hemi = new THREE.HemisphereLight(0xffffff, theme.bounce, 1.4);
+  const hemi = new THREE.HemisphereLight(0xffffff, theme.bounce, lit ? 0.5 : 1.4);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(4, 10, 3);
+  const sun = new THREE.DirectionalLight(lit ? 0xfff1d6 : 0xffffff, lit ? 2.2 : 1.6);
+  sun.position.set(...SUN_DIR);
   scene.add(sun);
+  const applyEnv = () => {
+    scene.environment = lit ? env.build(skyOf(theme)) : null;
+    scene.environmentIntensity = 0.75;
+  };
+  applyEnv();
 
   // Tanah: rumput lebar + jalur tanah bergaris yang teksturnya digeser sesuai jarak (biar kerasa lari).
-  const grassMat = toon(theme.ground);
+  const grassMat = surface(theme.ground, { pattern: 'ground', amp: 0.4, scale: 0.3, rough: 0.95 });
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(80, GROUND_LEN), grassMat);
   grass.rotation.x = -Math.PI / 2;
   grass.position.set(0, -0.03, -GROUND_LEN / 2 + 10);
   scene.add(grass);
 
   let stripes = stripeTexture(theme.track);
-  const trackMat = toon(0xffffff);
-  trackMat.map = stripes;
+  const trackMat = surfaceMap(stripes, { pattern: 'ground', amp: 0.3, scale: 0.7, rough: 0.9 });
   const track = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH, GROUND_LEN), trackMat);
   track.rotation.x = -Math.PI / 2;
   track.position.set(0, 0, -GROUND_LEN / 2 + 10);
   scene.add(track);
+
+  // Blob shadow di bawah dino (kontak ke tanah = kesan "beneran berdiri"); look toon tetap tanpa.
+  const blob = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.9, 2.7),
+    new THREE.MeshBasicMaterial({ color: 0x000000, map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.5 }),
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.02;
+  blob.renderOrder = 1;
+  blob.visible = lit;
+  scene.add(blob);
 
   let tier: Tier = 'high';
   let decor = createDecor(scene, theme, TIERS[tier].decor);
@@ -243,6 +287,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       trackMat.needsUpdate = true;
       grassMat.color.setHex(theme.ground);
       hemi.groundColor.setHex(theme.bounce);
+      applyEnv();
       fog.near = theme.fogNear;
       fog.far = theme.fogFar;
       danger.setBase(theme.sky, theme.fog);
@@ -268,7 +313,13 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       this.setTheme(theme.id, true);
     },
     memory() {
-      return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures };
+      return {
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        programs: renderer.info.programs?.length ?? 0,
+      };
     },
     render(s, dt) {
       clock += dt;
@@ -282,6 +333,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       dinoY = h < dinoY ? Math.max(h, dinoY - (CONFIG.jumpHeight / FAST_FALL_SECS) * dt) : h;
       dino.group.position.set(dinoX, dinoY, 0);
       dino.group.rotation.z = (dinoX - targetX) * 0.12;
+      const lift = Math.min(1, dinoY / 2.5);
+      blob.position.x = dinoX;
+      blob.scale.setScalar(1 - lift * 0.35);
+      (blob.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - lift * 0.6);
 
       flashT = Math.max(0, flashT - dt);
       shakeT = Math.max(0, shakeT - dt);
@@ -311,6 +366,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       dust.update(s.chaserGap, dt);
 
       stripes.offset.y = s.distance / STRIPE_PERIOD;
+      // pola tanah ikut jalan (plane diputar -90° di x: object y = -world z)
+      setSurfaceOffset(grassMat, 0, s.distance, 0);
+      setSurfaceOffset(trackMat, 0, s.distance, 0);
 
       decor.update(s.distance);
 

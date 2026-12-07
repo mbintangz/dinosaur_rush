@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { DinoId } from '../logic/dinos';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { toon } from './materials';
+import { surface, type SurfaceMaterial, type SurfaceOpts } from './materials';
 
 export type AttackAnim = 'none' | 'ba' | 'sa';
 
@@ -29,7 +29,7 @@ interface Parts {
   rig: THREE.Group; // badan yang ikut merunduk / condong
   head: THREE.Group;
   legs: THREE.Group[];
-  mats: THREE.MeshToonMaterial[];
+  mats: SurfaceMaterial[];
   tail: THREE.Object3D;
   /** Rahang (T-Rex) */
   jaw?: THREE.Object3D;
@@ -38,8 +38,8 @@ interface Parts {
 }
 
 function addEyes(head: THREE.Object3D, x: number, y: number, z: number, r = 0.1) {
-  const white = toon(0xffffff);
-  const dark = toon(0x1d1d1d);
+  const white = surface(0xffffff, { rough: 0.15 });
+  const dark = surface(0x1d1d1d, { rough: 0.1 });
   for (const side of [-1, 1]) {
     const e = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), white);
     e.position.set(x * side, y, z);
@@ -68,8 +68,8 @@ function addLegs(group: THREE.Group, mat: THREE.Material, foot: THREE.Material, 
 
 function buildBronto(): Parts {
   const group = new THREE.Group();
-  const body = toon(0x6cc04a);
-  const belly = toon(0xc9ec7a);
+  const body = surface(0x6cc04a, { pattern: 'skin', countershade: true });
+  const belly = surface(0xc9ec7a, { pattern: 'skin', amp: 0.15, countershade: true });
   const rig = new THREE.Group();
   group.add(rig);
 
@@ -123,8 +123,8 @@ function buildBronto(): Parts {
 
 function buildTrex(): Parts {
   const group = new THREE.Group();
-  const body = toon(0xf26b3a);
-  const belly = toon(0xffd08a);
+  const body = surface(0xf26b3a, { pattern: 'skin', countershade: true });
+  const belly = surface(0xffd08a, { pattern: 'skin', amp: 0.15, countershade: true });
   const rig = new THREE.Group();
   group.add(rig);
 
@@ -155,7 +155,7 @@ function buildTrex(): Parts {
   const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.16, 0.8), belly);
   jawMesh.position.set(0, -0.05, -0.38);
   jaw.add(jawMesh);
-  const toothMat = toon(0xffffff);
+  const toothMat = surface(0xffffff, { rough: 0.35 });
   for (let i = 0; i < 4; i++) {
     const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 4), toothMat);
     tooth.position.set(-0.22 + i * 0.15, -0.12, -0.7);
@@ -179,9 +179,9 @@ function buildTrex(): Parts {
 
 function buildStego(): Parts {
   const group = new THREE.Group();
-  const body = toon(0x2bb5a0);
-  const belly = toon(0xbff0d8);
-  const plate = toon(0xffcf3a);
+  const body = surface(0x2bb5a0, { pattern: 'scales', countershade: true });
+  const belly = surface(0xbff0d8, { pattern: 'skin', amp: 0.15, countershade: true });
+  const plate = surface(0xffcf3a, { rough: 0.6, pattern: 'stone', amp: 0.25, countershade: true });
   const rig = new THREE.Group();
   group.add(rig);
 
@@ -297,14 +297,31 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
   };
 }
 
-/** Material glTF -> toon (gaya sama dengan model kode), warna & vertex color dipertahankan. */
-export function toonify(root: THREE.Object3D): THREE.MeshToonMaterial[] {
-  const out: THREE.MeshToonMaterial[] = [];
+/** Pola kulit per dino (art bible bagian 4). */
+export const DINO_SKIN: Record<DinoId, SurfaceOpts> = {
+  bronto: { pattern: 'skin', countershade: true },
+  trex: { pattern: 'skin', amp: 0.3, countershade: true },
+  stego: { pattern: 'scales', countershade: true },
+};
+
+/** Lumayan putih / hitam = mata, gigi, kuku: licin tanpa pola. Sisanya kulit. */
+function partOpts(c: THREE.Color, skin: SurfaceOpts): SurfaceOpts {
+  const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  const sat = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+  if (l > 0.85 && sat < 0.12) return { rough: 0.3 };
+  if (l < 0.04) return { rough: 0.12 };
+  return skin;
+}
+
+/** Material glTF -> surface() (gaya sesuai look aktif), warna & vertex color dipertahankan. */
+export function surfacify(root: THREE.Object3D, skin: SurfaceOpts = DINO_SKIN.bronto): SurfaceMaterial[] {
+  const out: SurfaceMaterial[] = [];
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const src = m.material as THREE.MeshStandardMaterial;
-    const t = toon(src.color ?? 0xffffff);
+    const color = src.color ? src.color.clone() : new THREE.Color(0xffffff);
+    const t = surface(color, partOpts(color, skin));
     t.vertexColors = !!m.geometry.attributes.color;
     m.material = t;
     out.push(t);
@@ -313,11 +330,11 @@ export function toonify(root: THREE.Object3D): THREE.MeshToonMaterial[] {
 }
 
 /** Dino dari glTF: klip run/jump/duck/ba/sa/hit/idle diputar lewat AnimationMixer. */
-export function createGltfDino(source: THREE.Group & { animations: THREE.AnimationClip[] }): DinoView {
+export function createGltfDino(source: THREE.Group & { animations: THREE.AnimationClip[] }, skin?: SurfaceOpts): DinoView {
   const group = new THREE.Group();
   const model = cloneSkinned(source);
   group.add(model);
-  const mats = toonify(model);
+  const mats = surfacify(model, skin);
   const base = mats.map((m) => m.color.clone());
   const red = new THREE.Color(0xff3b3b);
   const mixer = new THREE.AnimationMixer(model);
