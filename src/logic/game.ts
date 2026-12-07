@@ -192,7 +192,7 @@ function avoids(p: PlayerState, o: Obstacle): boolean {
   }
 }
 
-type Attack = NonNullable<ReturnType<typeof activeAttack>>;
+export type Attack = NonNullable<ReturnType<typeof activeAttack>>;
 
 function targetLanes(lane: Lane, atk: Attack): Lane[] {
   if (atk.def.lanes === 'self') return [lane];
@@ -200,7 +200,7 @@ function targetLanes(lane: Lane, atk: Attack): Lane[] {
 }
 
 /** Apakah serangan "kena" di step ini: terus-menerus, atau saat waktu serangan melewati momen strike. */
-function strikesNow(atk: Attack, t0: number, t1: number): boolean {
+export function strikesNow(atk: Attack, t0: number, t1: number): boolean {
   if (atk.def.strikes === 'continuous') return true;
   return atk.def.strikes.some((s) => t0 <= s && s < t1);
 }
