@@ -9,12 +9,14 @@ export interface TierSpec {
   readonly decor: number;
   readonly meteors: number;
   readonly puffs: number;
+  /** Maks partikel VFX debu/percikan (1 draw call). */
+  readonly vfx: number;
 }
 
 export const TIERS: Record<Tier, TierSpec> = {
-  high: { pixelRatioCap: 2, decor: 1, meteors: 8, puffs: 24 },
-  mid: { pixelRatioCap: 1.5, decor: 1, meteors: 8, puffs: 24 },
-  low: { pixelRatioCap: 1, decor: 0.5, meteors: 4, puffs: 12 },
+  high: { pixelRatioCap: 2, decor: 1, meteors: 8, puffs: 24, vfx: 128 },
+  mid: { pixelRatioCap: 1.5, decor: 1, meteors: 8, puffs: 24, vfx: 96 },
+  low: { pixelRatioCap: 1, decor: 0.5, meteors: 4, puffs: 12, vfx: 32 },
 };
 
 const ORDER: readonly Tier[] = ['high', 'mid', 'low'];
