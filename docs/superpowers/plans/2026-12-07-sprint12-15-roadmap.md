@@ -1,6 +1,6 @@
-# Roadmap Sprint 12–15: Gerak Bebas, Animasi, VFX (DRAFT, belum disetujui)
+# Roadmap Sprint 12–15: Gerak Bebas, Animasi, VFX
 
-> Status: **DRAFT brainstorm**. Belum boleh dikerjakan sampai tangbin bilang "gas".
+> Status: **DISETUJUI** tangbin ("gas", 2026-12-07 22:19 WIB). S12 → S15 jalan berurutan. Kalau ada perubahan scope besar, stop dan tanya dulu.
 
 **Tujuan update:** fokus ke visual, VFX, dan kontrol. Dino nggak lagi lari di 3 lane. Sekarang dino bisa belok bebas di peta rally yang lebar dan dikontrol pakai analog satu jempol.
 
