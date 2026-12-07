@@ -1,5 +1,5 @@
 /* Service worker Dinosaur Rush (Sprint 7 T4): main offline.
- * Daftar file disuntik pas build (tools/precache-plugin.ts). /office/ (realtime) nggak pernah disentuh.
+ * Daftar file disuntik pas build (tools/precache-plugin.ts). /office/ (redirect ke repo virtual-office) nggak pernah disentuh.
  * Navigasi: network dulu (2 dtk) → kalau gagal, index.html dari cache. Aset lain: cache dulu.
  * Versi baru: SW baru nunggu, halaman nampilin toast; tap → pesan 'skipWaiting' → reload. */
 const PRECACHE = __PRECACHE__;
