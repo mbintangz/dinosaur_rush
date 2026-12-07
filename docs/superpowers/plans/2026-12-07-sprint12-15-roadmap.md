@@ -14,7 +14,7 @@
 | 4 | Wave final: dino lari 1.5x lebih cepat. |
 | 5 | Ada timer per stage. Lewat waktu = gagal. |
 | 6 | T-Rex: BA = seruduk, SA = kepala membesar sesaat. |
-| 7 | Koin (telur emas) yang diambil dapat spark + partikel, lalu terbang masuk ke counter. Ambil 1 set penuh = multiplier x2 + VFX. |
+| 7 | Koin (telur emas) yang diambil dapat spark + partikel, lalu terbang masuk ke counter. Ambil 1 set penuh (5 koin) = set itu dihitung x2 (5 jadi 10) + VFX. |
 | 8 | Tetap pakai Three.js. Patokan HP = Poco F5. Nggak ada tes 3 HP. |
 | 10 | Efek air saat diinjak (riak shader, splash, busa, jejak, kaki basah). Detail di art book v0.3 §7: trigger kontak kaki di S14, tampilan stage 2 di S15. |
 | 9 | Referensi gerak: video YouTube Q7OUple34_U (rekaman game). Yang diambil cuma timing gerak. Model dan art-nya nggak ditiru, dan videonya nggak masuk repo. |
