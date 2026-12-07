@@ -14,7 +14,7 @@ Main satu tangan di HP, satu stage 1,5 sampai 3 menit, cocok buat anak 5 tahun s
 |---|---|
 | Pemain (anak, orang tua, siapa aja) | [Panduan cara main](docs/CARA-MAIN.md) |
 | Yang mau ikut ngoding | [Panduan kontribusi](CONTRIBUTING.md) |
-| Yang mau mantau tim | [Virtual office (repo terpisah)](https://github.com/mbintangz/virtual-office) |
+| Yang mau mantau tim | [Panduan virtual office](docs/VIRTUAL-OFFICE.md) |
 | Yang mau tau arah game-nya | [Dokumen desain v1](docs/superpowers/specs/2026-12-06-dinosaur-rush-design.md) |
 | Yang mau tau detail sprint | Rencana [S1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [S2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) · [S3](docs/superpowers/plans/2026-12-06-sprint3-waves-danger.md) · [S4](docs/superpowers/plans/2026-12-06-sprint4-stages-tutorial.md) · [S5](docs/superpowers/plans/2026-12-06-sprint5-missions-progress.md) · [S6](docs/superpowers/plans/2026-12-06-sprint6-assets-audio-perf.md) · [S7](docs/superpowers/plans/2026-12-06-sprint7-polish.md) |
 
@@ -98,8 +98,10 @@ src/
   sw/       template service worker (main offline); daftar file disuntik pas build oleh tools/precache-plugin.ts
   audio/    musik & efek suara original, disintesis Web Audio dari data not (nggak ada file audio)
   main.ts   game loop (substep, auto-pause, event -> getar/overlay)
+office/     halaman virtual office (/office/), terpisah dari kode game
+scripts/    office-status.sh buat agent update status
 public/     assets/*.glb (model 3D), icons/, manifest.webmanifest (pasang ke layar utama)
-tests/      unit test (logic, gesture, audio, render)
+tests/      unit test (logic, gesture, audio, render, office)
 e2e/        Playwright di emulasi Pixel 7: smoke + main offline
 docs/       desain, rencana sprint, panduan
 ```
@@ -108,7 +110,11 @@ Angka tuning ada di data, bukan disebar di kode: gerak dasar di [`config.ts`](sr
 
 ## Virtual office
 
-Virtual office (dashboard status tim) udah pindah ke repo sendiri: **[mbintangz/virtual-office](https://github.com/mbintangz/virtual-office)**, halamannya https://mbintangz.github.io/virtual-office/. Alamat lama `/dinosaur_rush/office/` cuma redirect ke sana selama 30 hari. Script update status agent dan aturannya (`STATUS_PROTOCOL.md`) juga ada di repo itu.
+Pantau tim di https://mbintangz.github.io/dinosaur_rush/office/ (`?demo=1` buat data contoh). Studio isometrik 3D dengan 6 agent: status kerja/review/nunggu/idle, aktivitas idle, tap avatar buat disapa, ganti avatar (cuma disimpan di browser), tema siang/malam, status realtime lewat Firebase dengan cadangan GitHub.
+
+- Cara baca dashboard, ganti avatar, dan setup Firebase: [docs/VIRTUAL-OFFICE.md](docs/VIRTUAL-OFFICE.md)
+- Agent update status pakai `scripts/office-status.sh`, aturannya di [office/STATUS_PROTOCOL.md](office/STATUS_PROTOCOL.md)
+- Kode di `office/` (halaman kedua di build Vite yang sama), relay di `.github/workflows/office-relay.yml`
 
 ## Branch & deploy (singkat)
 

@@ -12,7 +12,7 @@ function walk(dir: string): string[] {
 }
 
 /**
- * Setelah build selesai: daftar semua file di dist (kecuali /office/ = halaman redirect ke repo VO, (kecuali /office/ & .map) .map), tulis precache.json,
+ * Setelah build selesai: daftar semua file di dist (kecuali /office/ & .map), tulis precache.json,
  * dan sw.js dari template dengan daftar itu disuntik → sw.js berubah tiap deploy, jadi browser tahu ada versi baru.
  */
 export function precachePlugin(template = 'src/sw/sw.template.js'): Plugin {

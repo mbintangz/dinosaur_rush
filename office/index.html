@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tangbin Gamehouse · Virtual Office</title>
+  <link rel="stylesheet" href="./src/ui/office.css">
+</head>
+<body>
+  <header>
+    <h1>🦕 Tangbin Gamehouse</h1>
+    <span class="live" id="live">⏳ memuat…</span>
+    <span class="src" id="src" title=""></span>
+    <button id="skinBtn" type="button">🖼️ Ganti avatar</button>
+    <span class="clock" id="clock"></span>
+    <select id="theme" aria-label="Tema">
+      <option value="auto">Auto</option>
+      <option value="day">Siang</option>
+      <option value="night">Malam</option>
+    </select>
+  </header>
+  <section id="stats"></section>
+  <main>
+    <div id="scene"><canvas></canvas><div id="perf" hidden></div></div>
+    <aside id="panel"></aside>
+  </main>
+ <div id="skins"></div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

@@ -18,7 +18,7 @@ function hash(s: string): string {
 }
 
 /**
- * files = path relatif ke folder build (pakai '/'). Halaman /office/ (sekarang cuma redirect ke repo virtual-office) Halaman /office/ (realtime) & source map nggak ikut. source map nggak ikut.
+ * files = path relatif ke folder build (pakai '/'). Halaman /office/ (realtime) & source map nggak ikut.
  * `./` (halaman utama) selalu ada biar navigasi offline jalan. `digest(file)` = hash isi file (dari plugin).
  */
 export function precacheList(files: readonly string[], digest: (file: string) => string = () => ''): Precache {
