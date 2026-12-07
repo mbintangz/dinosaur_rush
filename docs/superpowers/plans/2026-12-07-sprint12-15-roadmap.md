@@ -1,0 +1,45 @@
+# Roadmap Sprint 12–15: Gerak Bebas, Animasi, VFX (DRAFT, belum disetujui)
+
+> Status: **DRAFT brainstorm**. Belum boleh dikerjakan sampai tangbin bilang "gas".
+
+**Tujuan update:** fokus ke visual, VFX, dan kontrol. Dino nggak lagi lari di 3 lane. Sekarang dino bisa belok bebas di peta rally yang lebar dan dikontrol pakai analog satu jempol.
+
+## Keputusan tangbin (2026-12-07)
+
+| # | Keputusan |
+|---|---|
+| 1 | Peta gaya rally. Jalur lebar berbatas, rute bebas, garis finish di ujung. Wave = zona di sepanjang jalan. |
+| 2 | Lepas jempol = dino berhenti. Sentuh analog = dino otomatis lari maju. Analog kiri/kanan = belok. Analog atas = lompat. Analog bawah = **sliding** (pengganti nunduk). |
+| 3 | Chaser dihapus. Rintangan lebih banyak. Tanpa bantuan setir. |
+| 4 | Wave final: dino lari 1.5x lebih cepat. |
+| 5 | Ada timer per stage. Lewat waktu = gagal. |
+| 6 | T-Rex: BA = seruduk, SA = kepala membesar sesaat. |
+| 7 | Koin (telur emas) yang diambil dapat spark + partikel, lalu terbang masuk ke counter. Ambil 1 set penuh = multiplier x2 + VFX. |
+| 8 | Tetap pakai Three.js. Patokan HP = Poco F5. Nggak ada tes 3 HP. |
+| 10 | Efek air saat diinjak (riak shader, splash, busa, jejak, kaki basah). Detail di art bible v0.3 §7: trigger kontak kaki di S14, tampilan stage 2 di S15. |
+| 9 | Referensi gerak: video YouTube Q7OUple34_U (rekaman game). Yang diambil cuma timing gerak. Model dan art-nya nggak ditiru, dan videonya nggak masuk repo. |
+
+Sementara pakai saran tim (tangbin belum jawab): bayangan asli di high/mid dan blob di low; air pakai shader busa, bukan refraksi; Blender cuma buat pecahan dan aset hero. Art bible: `/mnt/project-files/art-direction/2026-12-07-art-bible-v0.3-lookdev-semua-aset.md`.
+
+## Sprint
+
+| Sprint | Isi | Deliverable yang bisa dicoba tangbin |
+|---|---|---|
+| **S12 Core 360** | Analog + steering + lompat/sliding, peta rally + batas, rintangan 2D, collision, timer, wave final 1.5x, kamera tinggi ikut heading. Di belakang flag `?mode=free`, mode lama tetap jadi default. | Link `?mode=free`: 3 stage bisa dimainin sampai finish di Poco F5, visual masih yang sekarang. |
+| **S13 Aksi + konten** | BA/SA ngarah ke heading (T-Rex seruduk + kepala besar). Tutorial baru. Misi disesuaikan (timer). Koin set + multiplier x2 (logika). Bot balance. Mode bebas jadi default, kode lane + chaser dihapus. | Game utuh versi baru: tutorial → 3 stage → bintang, semua jalan. |
+| **S14 Animasi + hancur** | Gait prosedural tiap dino (IK kaki, ekor pegas, condong saat belok, frekuensi ikut speed). Pecahan pre-fracture (Blender, script di-commit) + debris + hit-stop + shake. | Dino lari kerasa hidup. Batu pecah jadi bongkahan. |
+| **S15 VFX + tuning** | Stage 2: jejak pasir/lumpur, debu lit, busa air. Partikel GPU detail di semua stage. VFX koin (spark, terbang ke counter, x2). Bayangan per tier. Tuning Poco F5 + rem darurat auto-tier. | Tampilan final update ini, ≥ 50 fps di Poco F5 (tier high/mid). |
+
+## Skill
+
+- Merge PR 55 (game-feel, camera-systems, input-systems, shader-programming, threejs-shaders, threejs-performance) begitu roadmap ini disetujui.
+- Tambah `threejs-animation` (CloudAI-X, MIT) di S14.
+- Blender connector dari tangbin dipakai di S14 lewat komputer tangbin. Script `bpy` di-commit ke `tools/blender/`, GLB hasilnya juga di-commit. CI nggak menjalankan Blender.
+
+## Risiko
+
+1. **Gesture analog atas/bawah vs belok.** Atas/bawah cuma kebaca kalau berupa *flick* (cepat dan dominan vertikal). Geseran yang dominan horizontal selalu dihitung belok. Wajib dites di Poco F5.
+2. **SA bentrok sama "tahan = lari".** Karena jempol nempel artinya lari, "tahan = SA" nggak bisa dipakai lagi. Usul: SA = **tap dua kali** (pas meter penuh). Ini nunggu jawaban tangbin.
+3. **Susah buat anak 5 tahun.** Belok bebas + rintangan lebih banyak + wave final 1.5x + tanpa bantuan setir. Stage 1 dibikin longgar, lalu susahnya naik bertahap. Celah lolos dijaga lewat tes.
+4. **Performa.** Partikel + pecahan + bayangan bisa nambah sampai +4–6 ms di Poco F5. Budget dicek tiap sprint.
+5. **Ubah core di tengah jalan.** Karena itu S12 jalan di belakang flag, biar link utama nggak rusak.
