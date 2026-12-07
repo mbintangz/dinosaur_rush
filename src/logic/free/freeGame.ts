@@ -20,7 +20,24 @@ export interface FreeRunStats extends RunStats {
 }
 
 export interface FreeEvent {
-  readonly type: 'hit' | 'break' | 'egg' | 'waveStart' | 'waveFailed' | 'finished' | 'timeUp' | 'baStart' | 'saStart' | 'saDenied' | 'bigHead' | 'setComplete';
+  readonly type:
+    | 'hit'
+    | 'break'
+    | 'egg'
+    | 'waveStart'
+    | 'waveFailed'
+    | 'finished'
+    | 'timeUp'
+    | 'baStart'
+    | 'saStart'
+    | 'saDenied'
+    | 'bigHead'
+    | 'setComplete'
+    | 'tutorialPrompt'
+    | 'tutorialStepDone'
+    | 'tutorialDone';
+  /** tutorialPrompt / tutorialStepDone: index step. */
+  readonly step?: number;
   /** setComplete: nomor set. */
   readonly set?: number;
   /** bigHead: lama kepala raksasa (dtk). */
@@ -52,9 +69,27 @@ export interface FreeSnapshot {
   readonly sets: number;
 }
 
+/** Satu baris tutorial: lulus kalau maxZ > end tanpa nabrak (coins: set harus lengkap). */
+export interface FreeTutorialRow {
+  readonly id: string;
+  readonly z: number;
+  readonly end: number;
+  readonly ids: readonly number[];
+  readonly set?: number;
+  readonly meter?: number;
+}
+
+export interface FreeTutorialState {
+  readonly step: number;
+  readonly prompted: boolean;
+  readonly done: boolean;
+  readonly rows: readonly FreeTutorialRow[];
+  readonly promptAt: number;
+}
+
 export interface FreeGame {
   readonly seed: number;
-  readonly stageId: FreeStageId;
+  readonly stageId: StageId;
   readonly map: RallyMap;
   readonly obstacles: readonly FreeObstacle[];
   readonly eggs: readonly FreeEgg[];
@@ -74,6 +109,7 @@ export interface FreeGame {
   readonly collected: ReadonlySet<number>;
   readonly runStats: FreeRunStats;
   readonly waveSnapshot: FreeSnapshot;
+  readonly tutorial: FreeTutorialState | null;
 }
 
 /** Radius ambil telur (di luar radius pemain). */
@@ -108,6 +144,7 @@ export function createFreeGame(seed: number, dino: DinoId, stage: FreeStageId, l
     collected: new Set(),
     runStats: { eggs: 0, rocks: 0, hits: 0, sets: 0 },
     waveSnapshot: { wave: 0, z: 0, meter: 0, timeLeft: def.timeLimit, hitIds: new Set(), brokenIds: new Set(), passedCount: 0, collected: new Set(), eggs: 0, rocks: 0, sets: 0 },
+    tutorial: null,
   };
 }
 
@@ -176,16 +213,28 @@ export function inAttackArea(p: Pick<FreePlayer, 'x' | 'z' | 'heading'>, o: Free
   return fwd >= (def.reachMin ?? 0) && fwd <= def.reachAhead + o.hd && Math.abs(side) <= def.area.halfWidth + o.hw - MIN_OVERLAP;
 }
 
+/** Tutorial: waktu ×0.25 pas baris aktif tinggal ≤ 12 u (sampai lewat). Di luar itu 1. */
+export const TUTORIAL_SLOW = { scale: 0.25, within: 12 } as const;
+export function freeTimeScale(s: FreeGame): number {
+  const row = s.tutorial?.rows[s.tutorial.step];
+  if (!row) return 1;
+  const d = row.z - s.player.z;
+  return d <= TUTORIAL_SLOW.within && s.player.z <= row.end ? TUTORIAL_SLOW.scale : 1;
+}
+
 export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: FreeGame; events: FreeEvent[] } {
-  const frame = Math.min(Math.max(rawDt, 0), MAX_FRAME);
+  const raw = Math.min(Math.max(rawDt, 0), MAX_FRAME);
   if (s.status === 'countdown') {
-    const left = s.countdownT - frame;
+    const left = s.countdownT - raw;
     return { state: left > 0 ? { ...s, countdownT: left } : { ...s, countdownT: 0, status: 'running' }, events: [] };
   }
   if (s.status !== 'running') return { state: s, events: [] };
 
+  const frame = raw * freeTimeScale(s);
+  const tut = s.tutorial;
   const events: FreeEvent[] = [];
-  const timeLeft = s.timeLeft - frame;
+  // tutorial: nggak ada timer kalah
+  const timeLeft = tut ? s.timeLeft : s.timeLeft - frame;
   if (timeLeft <= 0) {
     events.push({ type: 'timeUp' });
     return { state: { ...s, timeLeft: 0, status: 'timeUp' }, events };
@@ -215,6 +264,7 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
   let { rocks, hits, sets } = s.runStats;
   let bonus = 0;
   let failed = false;
+  let rewind = false;
 
   for (let i = 0; i < n && !failed; i++) {
     const atk = activeAttack(player);
@@ -244,6 +294,11 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
       for (let k = from; k < s.obstacles.length && s.obstacles[k].z <= player.z + NEAR; k++) {
         const o = s.obstacles[k];
         if (hitIds.has(o.id) || brokenIds.has(o.id) || !circleHitsBox(player.x, player.z, r, o) || !blocks(o, air, slide)) continue;
+        if (tut) {
+          // tutorial: nabrak = mundur, nyawa tetap
+          rewind = true;
+          break;
+        }
         hitIds = new Set(hitIds).add(o.id);
         // kesandung = kebal: rintangan cuma "dihabiskan"
         if (player.stumbleT !== null) continue;
@@ -256,7 +311,7 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
         }
       }
     }
-    if (failed) break;
+    if (failed || rewind) break;
 
     // telur, tinggi berapa pun
     for (let k = lowerBound(s.eggs, player.z - 1); k < s.eggs.length && s.eggs[k].z <= player.z + 1; k++) {
@@ -287,6 +342,10 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
   let waveSnapshot = s.waveSnapshot;
   const runStats: FreeRunStats = { eggs: s.runStats.eggs + (collected.size - s.collected.size) + bonus, rocks, hits, sets };
 
+  if (tut) {
+    const t = tickTutorial(s, tut, { player, hitIds, brokenIds, collected, maxZ, runStats }, rewind, events);
+    return { state: { ...s, ...t, timeLeft }, events };
+  }
   if (failed) {
     status = 'waveFailed';
     events.push({ type: 'waveFailed', wave: s.wave });
@@ -320,6 +379,47 @@ export function stepFree(s: FreeGame, inp: FreeInput, rawDt: number): { state: F
     state: { ...s, player, status, timeLeft, wave, announcedWave, waveSnapshot, maxZ, hitIds, brokenIds, passedCount, collected, runStats },
     events,
   };
+}
+
+type TutorialPart = Pick<FreeGame, 'player' | 'hitIds' | 'brokenIds' | 'collected' | 'maxZ' | 'runStats'>;
+
+/** Tutorial: mundur kalau nabrak / set telur bolong, lulus kalau baris kelewat, prompt pas mendekat. */
+function tickTutorial(s: FreeGame, tut: FreeTutorialState, cur: TutorialPart, rewind: boolean, events: FreeEvent[]): TutorialPart & Pick<FreeGame, 'tutorial' | 'status'> {
+  let { player, hitIds, brokenIds, collected, maxZ, runStats } = cur;
+  let { step, prompted } = tut;
+  const row = tut.rows[step];
+  const setDone = row.set === undefined || s.eggs.filter((e) => e.set === row.set).every((e) => collected.has(e.id));
+  if (maxZ > row.end && !setDone) rewind = true;
+  if (rewind) {
+    const z = row.z - 14;
+    const ids = new Set(row.ids);
+    const eggIds = new Set(s.eggs.filter((e) => e.set === row.set).map((e) => e.id));
+    const keptEggs = new Set([...collected].filter((id) => !eggIds.has(id)));
+    const lost = collected.size - keptEggs.size;
+    player = { ...createFreePlayer(player.dino), x: s.map.centerX(z), z, meter: row.meter ?? player.meter };
+    hitIds = new Set([...hitIds].filter((id) => !ids.has(id)));
+    brokenIds = new Set([...brokenIds].filter((id) => !ids.has(id)));
+    collected = keptEggs;
+    maxZ = z;
+    runStats = { ...runStats, eggs: runStats.eggs - lost };
+    prompted = false;
+  } else if (maxZ > row.end) {
+    events.push({ type: 'tutorialStepDone', step });
+    step++;
+    prompted = false;
+    const next = tut.rows[step];
+    if (!next) {
+      events.push({ type: 'tutorialDone' });
+      return { player, hitIds, brokenIds, collected, maxZ, runStats, status: 'finished', tutorial: { ...tut, step, prompted, done: true } };
+    }
+    if (next.meter !== undefined) player = { ...player, meter: next.meter };
+  }
+  const active = tut.rows[step];
+  if (!prompted && active.z - player.z <= tut.promptAt) {
+    events.push({ type: 'tutorialPrompt', step });
+    prompted = true;
+  }
+  return { player, hitIds, brokenIds, collected, maxZ, runStats, status: 'running', tutorial: { ...tut, step, prompted } };
 }
 
 /** Progres 0..1 buat HUD. */
