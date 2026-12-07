@@ -50,7 +50,7 @@ export const WAVES: readonly [WaveDef, WaveDef, WaveDef] = [
   // 1 pagi cerah: warna tema apa adanya
   { topMix: 0, top: 0, horizonMix: 0, horizon: 0, fogMix: 0, fog: 0, fogFar: 1, sunColor: 0xfff4e0, sun: 1, sunElev: 55, fill: 1, rimColor: 0xffffff, rimStrength: 0.15, lava: 0 },
   // 2 sore emas
-  { topMix: 0.55, top: 0xf2c27a, horizonMix: 0.5, horizon: 0xffd9a0, fogMix: 0.45, fog: 0xffd9a0, fogFar: 0.85, sunColor: 0xffd08a, sun: 0.9, sunElev: 30, fill: 0.85, rimColor: 0xffe8c0, rimStrength: 0.2, lava: 0.25 },
+  { topMix: 0.55, top: 0xf2c27a, horizonMix: 0.5, horizon: 0xffd9a0, fogMix: 0.25, fog: 0xffd9a0, fogFar: 0.85, sunColor: 0xffd08a, sun: 0.9, sunElev: 30, fill: 0.85, rimColor: 0xffe8c0, rimStrength: 0.2, lava: 0.25 },
   // 3 senja bahaya: rim biru dingin biar dino lepas dari langit oranye
   { topMix: 0.85, top: 0x5a4a7a, horizonMix: 0.75, horizon: 0xff9a5c, fogMix: 0.7, fog: 0xe0a080, fogFar: 0.7, sunColor: 0xffb47a, sun: 0.8, sunElev: 15, fill: 0.72, rimColor: 0xbfd9ff, rimStrength: 0.32, lava: 1 },
 ];
