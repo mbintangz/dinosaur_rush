@@ -32,5 +32,5 @@ test('labels and specials per table', () => {
 test('progress strings', () => {
   expect(missionProgress(MISSIONS.land[1], run({ eggs: 23 }))).toBe('🥚 23/70');
   expect(missionProgress(MISSIONS.land[2], run({ rocks: 4 }))).toBe('🪨 4/10');
-  expect(missionProgress(MISSIONS.land[3], run({ hits: 2 }))).toBe('✗');
+  expect(missionProgress(MISSIONS.land[3], run({ hits: 2 }))).toBe('🛡️ ✗');
 });

@@ -13,7 +13,8 @@ const base: AnimOpts = { ducking: false, airborne: false, flash: false, blink: f
 function nameAll(root: THREE.Object3D) {
   let i = 0;
   root.traverse((o) => {
-    o.name = i === 0 ? 'dino' : `n${i}`;
+    // bone yang udah punya nama (mis. 'head') dipertahankan: render nyari lewat nama
+    if (!o.name) o.name = i === 0 ? 'dino' : `n${i}`;
     i++;
   });
 }

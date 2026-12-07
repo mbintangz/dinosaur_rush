@@ -22,8 +22,9 @@ export interface View {
  * Joystick mengambang satu jempol (pure). ax = belok, flick atas/bawah = lompat/sliding.
  * Riwayat gerak disimpan selama FLICK_MS; geser pelan nggak pernah jadi flick.
  */
-export function createAnalogTracker(view: View) {
+export function createAnalogTracker(view: View, opts: { leftHanded?: boolean } = {}) {
   let v = view;
+  let left = opts.leftHanded === true;
   let origin: { x: number; y: number } | null = null;
   let ax = 0;
   let hist: Touch1[] = [];
@@ -55,8 +56,12 @@ export function createAnalogTracker(view: View) {
     resize(next: View) {
       v = next;
     },
+    /** Kidal: tombol BA/SA (dan zonanya) pindah ke kiri bawah. */
+    setLeftHanded(on: boolean) {
+      left = on;
+    },
     inButtonZone(x: number, y: number) {
-      return x >= v.w - BUTTON_ZONE.w && y >= v.h - BUTTON_ZONE.h;
+      return (left ? x <= BUTTON_ZONE.w : x >= v.w - BUTTON_ZONE.w) && y >= v.h - BUTTON_ZONE.h;
     },
     down(p: Touch1): void {
       if (this.inButtonZone(p.x, p.y)) return;
@@ -112,12 +117,13 @@ export interface AnalogInput {
   read(): { active: boolean; ax: number; actions: FreeAction[] };
   /** Ring meter SA, 0..1. Redup kalau belum penuh. */
   setMeter(v: number): void;
+  setLeftHanded(on: boolean): void;
   dispose(): void;
 }
 
-/** Glue DOM: joystick di canvas, tombol BA/SA di pojok kanan bawah, keyboard PC. */
-export function createAnalogInput(target: HTMLElement): AnalogInput {
-  const tr = createAnalogTracker({ w: innerWidth, h: innerHeight });
+/** Glue DOM: joystick di canvas, tombol BA/SA di pojok kanan bawah (kidal: kiri bawah), keyboard PC. */
+export function createAnalogInput(target: HTMLElement, opts: { leftHanded?: boolean } = {}): AnalogInput {
+  const tr = createAnalogTracker({ w: innerWidth, h: innerHeight }, opts);
   let actions: FreeAction[] = [];
   let pointerId: number | null = null;
   const held = new Set<string>();
@@ -133,6 +139,7 @@ export function createAnalogInput(target: HTMLElement): AnalogInput {
   pad.innerHTML =
     '<button id="btn-sa" type="button" aria-label="Serangan spesial"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" pathLength="1"/><circle class="fill" cx="20" cy="20" r="17" pathLength="1"/></svg>SA</button>' +
     '<button id="btn-ba" type="button" aria-label="Serangan dasar">BA</button>';
+  pad.classList.toggle('left', opts.leftHanded === true);
   document.body.append(stick, pad);
   const saBtn = pad.querySelector<HTMLButtonElement>('#btn-sa')!;
   const saFill = saBtn.querySelector<SVGCircleElement>('.fill')!;
@@ -224,6 +231,10 @@ export function createAnalogInput(target: HTMLElement): AnalogInput {
       const m = Math.min(1, Math.max(0, v));
       saFill.style.strokeDashoffset = String(1 - m);
       saBtn.classList.toggle('ready', m >= 1);
+    },
+    setLeftHanded(on) {
+      tr.setLeftHanded(on);
+      pad.classList.toggle('left', on);
     },
     dispose() {
       target.removeEventListener('pointerdown', onDown);

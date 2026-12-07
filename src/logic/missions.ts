@@ -68,9 +68,9 @@ export function missionProgress(m: Mission, r: Omit<RunResult, 'finished'> & { f
     case 'rocks':
       return `🪨 ${Math.min(r.rocks, m.target ?? 0)}/${m.target}`;
     case 'finish':
-      return r.finished ? '✓' : '…';
+      return r.finished ? '🏁 ✓' : '🏁 …';
     case 'noHit':
-      return r.hits === 0 ? '✓' : '✗';
+      return r.hits === 0 ? '🛡️ ✓' : '🛡️ ✗';
     case 'fast':
       return r.timeLeft >= (m.target ?? 0) ? '⏱️ ✓' : `⏱️ ≥${m.target}s`;
   }

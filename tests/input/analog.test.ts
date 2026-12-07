@@ -74,3 +74,36 @@ describe('createAnalogTracker', () => {
     expect(a.origin!.x).toBeCloseTo(300 - ANALOG_RADIUS_PX);
   });
 });
+
+describe('mode kidal', () => {
+  it('down di kiri bawah (zona tombol kidal) → analog nggak aktif', () => {
+    const a = createAnalogTracker(VIEW, { leftHanded: true });
+    a.down({ x: 40, y: VIEW.h - 60, t: 0 });
+    expect(a.active).toBe(false);
+    // kanan bawah sekarang bebas buat joystick
+    a.down({ x: VIEW.w - 40, y: VIEW.h - 60, t: 0 });
+    expect(a.active).toBe(true);
+  });
+
+  it('jempol kiri mepet tepi di luar zona → titik asal nggak masuk zona tombol', () => {
+    const a = createAnalogTracker(VIEW, { leftHanded: true });
+    for (const [x, y] of [
+      [125, VIEW.h - 5],
+      [2, VIEW.h - 205],
+      [130, VIEW.h - 1],
+    ]) {
+      a.down({ x, y, t: 0 });
+      expect(a.active).toBe(true);
+      expect(a.inButtonZone(a.origin!.x, a.origin!.y)).toBe(false);
+      a.cancel();
+    }
+  });
+
+  it('setLeftHanded nyerminin zona', () => {
+    const a = createAnalogTracker(VIEW);
+    expect(a.inButtonZone(VIEW.w - 10, VIEW.h - 10)).toBe(true);
+    a.setLeftHanded(true);
+    expect(a.inButtonZone(VIEW.w - 10, VIEW.h - 10)).toBe(false);
+    expect(a.inButtonZone(10, VIEW.h - 10)).toBe(true);
+  });
+});

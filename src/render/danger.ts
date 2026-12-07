@@ -20,8 +20,18 @@ export interface Danger {
   setTint(on: boolean): void;
 }
 
+/** Area muncul meteor di koordinat `parent`: x = ±x, y = y0..y0+dy, z = z0..z0−dz. Default = langit jauh mode lane. */
+export interface MeteorSpawn {
+  x: number;
+  y0: number;
+  dy: number;
+  z0: number;
+  dz: number;
+}
+const LANE_SPAWN: MeteorSpawn = { x: 40, y0: 22, dy: 10, z0: -55, dz: 15 };
+
 /** Langit & kabut jadi oranye-merah + meteor lewat di langit (dekor, di-pool). */
-export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog: THREE.Fog): Danger {
+export function createDanger(parent: THREE.Object3D, renderer: THREE.WebGLRenderer, fog: THREE.Fog, spawn: MeteorSpawn = LANE_SPAWN): Danger {
   let level = 0;
   let target = 0;
   const sky = new THREE.Color();
@@ -40,7 +50,7 @@ export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, 
     trail.position.x = 3.4;
     g.add(trail);
     g.visible = false;
-    scene.add(g);
+    parent.add(g);
     return { g, vx: 0, vy: 0, life: 0 };
   });
   let spawnT = 0;
@@ -88,7 +98,7 @@ export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, 
         const m = active < maxMeteors ? meteors.find((x) => !x.g.visible) : undefined;
         if (m) {
           const fromLeft = Math.random() < 0.5;
-          m.g.position.set(fromLeft ? -40 : 40, 22 + Math.random() * 10, -55 - Math.random() * 15);
+          m.g.position.set(fromLeft ? -spawn.x : spawn.x, spawn.y0 + Math.random() * spawn.dy, spawn.z0 - Math.random() * spawn.dz);
           m.vx = (fromLeft ? 1 : -1) * (22 + Math.random() * 10);
           m.vy = -(7 + Math.random() * 5);
           m.g.rotation.z = Math.atan2(m.vy, m.vx) + Math.PI; // ekor api di belakang arah gerak

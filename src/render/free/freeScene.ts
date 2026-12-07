@@ -4,15 +4,17 @@ import type { DinoId } from '../../logic/dinos';
 import { FREE } from '../../logic/free/config';
 import type { FreeGame } from '../../logic/free/freeGame';
 import { freeHeight, isAirborneFree, isSlidingFree } from '../../logic/free/mover';
+import { addTrauma, HIT_FEEL } from '../../logic/free/hitStop';
 import { activeAttack } from '../../logic/player';
 import { getAsset } from '../assets';
 import { EGG_FILE } from '../assetContract';
 import { createAmbient } from '../ambient';
+import { createDanger } from '../danger';
 import { createDecor, type Decor } from '../decor';
 import type { DinoView } from '../dino';
 import { createEggView } from '../eggs';
 import { createLighting } from '../lighting';
-import { setSurfaceOffset, surface } from '../materials';
+import { addWound, clearWounds, setSurfaceOffset, setWounds, surface } from '../materials';
 import { TIERS, type Tier } from '../quality';
 import { blobTexture, buildFinish, makeDino, skinsFor } from '../scene';
 import { THEMES, type Theme, type ThemeId } from '../themes';
@@ -21,6 +23,13 @@ import { groundAt, stepCrossed } from '../vfxSim';
 import { buildCorridor } from './corridor';
 import { createObstacleInstances } from './obstacleInstances';
 import { cameraPose, RIG, type Pose } from './cameraRig';
+
+/** Titik lecet per dino (sisi panggul, object-space badan). */
+const WOUND_AT: Record<DinoId, { x: number; y: number; z: number }> = {
+  bronto: { x: 0.62, y: 1.15, z: 0.25 },
+  trex: { x: 0.52, y: 1.25, z: 0.35 },
+  stego: { x: 0.52, y: 0.85, z: 0.2 },
+};
 
 /** Kamera tinggi → tanah di belakang dino masih kelihatan sampai ±20 u. */
 const BEHIND = 24;
@@ -36,7 +45,10 @@ export interface FreeSceneView {
   setTheme(id: ThemeId, force?: boolean): void;
   setDino(id: DinoId, force?: boolean): void;
   resize(): void;
-  hit(): void;
+  /** Kena rintangan: flash, 6 partikel, trauma kamera, luka di titik tabrak. */
+  hit(s: FreeGame, obstacleId?: number): void;
+  /** reduceMotion: trauma ×0.4 (maks 0.6). */
+  setReduceMotion(on: boolean): void;
   breakAt(x: number, z: number, playerZ: number): void;
   eggAt(x: number, z: number, playerZ: number): void;
   setTier(t: Tier): void;
@@ -91,12 +103,22 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   ambient.setVisible(lit);
   ambient.setTheme(theme.id);
   const DENSITY: Record<Tier, number> = { high: 1, mid: 0.7, low: 0.35 };
+  // wave 3: meteor lewat di depan dino (kamera tinggi, langit jarang keliatan) + langit/kabut merah
+  const dangerRoot = new THREE.Group();
+  scene.add(dangerRoot);
+  const danger = createDanger(dangerRoot, renderer, lighting.fog, { x: 26, y0: 9, dy: 4, z0: -18, dz: 14 });
+  danger.setBase(theme.sky, theme.fog);
+  danger.setTint(!lit);
 
   let pose: Pose | null = null;
   let lastRef = 0;
   let dinoY = 0;
   let flashT = 0;
-  let shakeT = 0;
+  let trauma = 0;
+  let reduceMotion = false;
+  let wounds = clearWounds();
+  /** 0..1 progres kepala raksasa T-Rex (ease 0.15 dtk). */
+  let bigHead = 0;
   let clock = 0;
   let dustT = 0;
   let bridgeT = 0;
@@ -129,13 +151,27 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
 
   return {
     resize,
-    hit() {
-      flashT = 0.35;
-      shakeT = 0.2;
+    hit(s, obstacleId) {
+      const p = s.player;
+      flashT = HIT_FEEL.flash;
+      trauma = addTrauma(trauma, HIT_FEEL.trauma, reduceMotion);
+      fx.burst(p.x, 0.3, 0, HIT_FEEL.particles);
+      // luka di sisi badan yang kena (koordinat lokal badan, model ngadep −z), di panggul biar keliatan dari kamera atas-belakang
+      const o = s.obstacles.find((q) => q.id === obstacleId);
+      const side = o ? (o.x - p.x) * Math.cos(p.heading) - (o.z - p.z) * Math.sin(p.heading) : 0;
+      const at = WOUND_AT[p.dino];
+      const wounded = 3 - Math.max(0, p.hearts);
+      for (let i = wounds.filter((w) => w.r > 0).length; i < wounded; i++) {
+        const sx = Math.abs(side) > 0.3 ? Math.sign(side) : i % 2 === 0 ? 1 : -1;
+        wounds = addWound(wounds, { x: sx * at.x, y: at.y + i * 0.1, z: at.z + i * 0.35 }, 0.45, clock);
+      }
+    },
+    setReduceMotion(on) {
+      reduceMotion = on;
     },
     breakAt(x, z, playerZ) {
       fx.burst(x, 0, -(z - playerZ));
-      shakeT = Math.max(shakeT, 0.08);
+      trauma = addTrauma(trauma, 0.12, reduceMotion);
     },
     eggAt(x, z, playerZ) {
       fx.egg(x, 0.6, -(z - playerZ));
@@ -155,9 +191,14 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       pose = null;
       lastRef = s.player.z;
       dinoY = 0;
-      flashT = shakeT = 0;
+      flashT = trauma = 0;
+      bigHead = 0;
       fx.clear();
       lighting.snap(s.wave);
+      danger.snap(s.wave === 2 && !s.tutorial ? 1 : 0);
+      // luka ikut nyawa sekarang (retry / stage baru = bersih)
+      wounds = clearWounds();
+      if (dino.body) setWounds(dino.body, wounds, clock);
     },
     setTheme(id, force = false) {
       if (id === theme.id && !force) return;
@@ -171,6 +212,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       lighting.apply();
       ambient.setTheme(theme.id);
       fx.setTheme(theme);
+      danger.setBase(theme.sky, theme.fog);
       rebuildCorridor();
     },
     setTier(t) {
@@ -180,6 +222,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, spec.pixelRatioCap));
       resize();
       ambient.setDensity(DENSITY[t]);
+      danger.setMaxMeteors(spec.meteors);
       fx.setLimit(spec.vfx);
       if (spec.decor !== prev) {
         decor.dispose();
@@ -219,13 +262,20 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       (blob.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - lift * 0.6);
 
       flashT = Math.max(0, flashT - dt);
-      shakeT = Math.max(0, shakeT - dt);
+      // wave 3: getar tipis terus (trauma minimal)
+      const floor = s.wave === 2 && !s.tutorial && s.status === 'running' ? (reduceMotion ? 0.06 : 0.15) : 0;
+      trauma = Math.max(floor, trauma - 1.6 * dt);
       const atk = activeAttack(p);
+      // T-Rex Kepala Raksasa: bone kepala 1 → 2.2, ease in/out 0.15 dtk
+      const big = p.dino === 'trex' && atk?.kind === 'sa';
+      bigHead = Math.min(1, Math.max(0, bigHead + (big ? dt : -dt) / 0.15));
+      dino.setHeadScale(1 + 1.2 * bigHead * bigHead * (3 - 2 * bigHead));
+      if (dino.body) setWounds(dino.body, wounds, clock);
       const moving = s.status === 'running' && p.speed > 0.5;
       dino.animate(moving ? clock : 0, {
         ducking: isSlidingFree(p),
         airborne: isAirborneFree(p),
-        flash: flashT > 0 && Math.floor(flashT * 20) % 2 === 0,
+        flash: flashT > 0,
         blink: p.stumbleT !== null && flashT <= 0 && Math.floor(clock * 12) % 2 === 0,
         attack: atk ? atk.kind : 'none',
         attackT: atk ? atk.t : 0,
@@ -253,6 +303,10 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       lastRef = ref;
       fx.update(dt, worldSpeed);
       lighting.step(s.wave, dt);
+      danger.setLevel(s.wave === 2 && !s.tutorial ? 1 : 0);
+      danger.update(dt);
+      dangerRoot.position.set(p.x, 0, 0);
+      dangerRoot.rotation.y = -p.heading;
       if (lit) ambient.update(dt, Math.max(0, worldSpeed), lighting.level, lighting.lava());
 
       if (corridor) corridor.position.z = ref;
@@ -270,7 +324,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       // kamera 3/4 tinggi (koordinat logic → render: z dibalik, relatif ke ref)
       pose = cameraPose({ x: p.x, z: p.z, heading: p.heading }, pose, dt, aspect);
       lighting.setFog(pose.dist + 4, Math.min(RIG.far - 2, pose.dist + 40));
-      const sh = shakeT > 0 ? shakeT * 1.2 : 0;
+      const sh = trauma * trauma * 1.6;
       camera.position.set(pose.eye.x + (Math.random() - 0.5) * sh, pose.eye.y + (Math.random() - 0.5) * sh, -(pose.eye.z - ref));
       camera.lookAt(pose.look.x, 0, -(pose.look.z - ref));
       skyDome.mesh.position.copy(camera.position);

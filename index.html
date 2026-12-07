@@ -93,6 +93,9 @@
     #hud .col{display:flex;flex-direction:column;gap:2px}
     #hud .eggs{font:800 16px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
     #hud .eggs.bump{animation:bump .25s ease-out}
+    #hud .eggs .x2{margin-left:6px;color:#ffd23f;font:900 18px system-ui,sans-serif;-webkit-text-stroke:3px #7a3a00;paint-order:stroke fill;opacity:0;display:inline-block}
+    #hud .eggs .x2.show{animation:bannerIn 1.2s ease-out both}
+    #hud .mprog{font:700 12px system-ui,sans-serif;opacity:.9;white-space:nowrap}
     @keyframes bump{50%{transform:scale(1.35)}}
     #select .total{margin:-6px 0 0;font:800 20px system-ui,sans-serif}
     #select .map{position:relative}
@@ -151,6 +154,7 @@
     .analog.on{opacity:1}
     .analog i{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.7)}
     .act-pad{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:16px;z-index:6}
+    .act-pad.left{right:auto;left:calc(20px + env(safe-area-inset-left))}
     .act-pad button{border-radius:50%;border:0;font:700 16px system-ui,sans-serif;color:#fff;background:rgba(30,30,30,.55);touch-action:none;position:relative;-webkit-tap-highlight-color:transparent}
     #btn-ba{width:72px;height:72px}
     #btn-sa{width:64px;height:64px;opacity:.6}

@@ -1,6 +1,6 @@
 /**
- * Mode bebas 360 (S12, ?mode=free). Alur: pilih stage → pilih dino → 3-2-1 → lari.
- * Belum nulis save (dr.save.v1 nggak berubah); tutorial disembunyikan.
+ * Mode bebas 360 (S12–S13, ?mode=free). Alur: pilih stage → pilih dino → 3-2-1 → lari.
+ * S13: tutorial bebas, misi + bintang ke dr.save.v1, setting gerak minim + kidal, hit-stop, danger wave 3.
  */
 import { createAudio } from './audio/engine';
 import type { SfxId } from './audio/sfx';
@@ -14,13 +14,18 @@ import {
   retryFreeWave,
   startFreeCountdown,
   stepFree,
+  freeResult,
+  freeTimeScale,
   type FreeEvent,
   type FreeGame,
   type FreeStageId,
 } from './logic/free/freeGame';
+import { createHitStop, HIT_FEEL } from './logic/free/hitStop';
+import { createFreeTutorial, FREE_TUTORIAL_STEPS, type TutorialStepId } from './logic/free/tutorial';
+import { evaluateRun, MISSIONS, missionProgress } from './logic/missions';
 import { countdownValue } from './logic/game';
-import { isDinoUnlocked, loadSave, UNLOCKS, type KV } from './logic/progress';
-import { isStageId, STAGES } from './logic/stages';
+import { applyResult, isDinoUnlocked, loadSave, saveIsNewer, UNLOCKS, writeSave, type KV, type SaveV1 } from './logic/progress';
+import { isStageId, STAGES, type StageId } from './logic/stages';
 import { loadAssets } from './render/assets';
 import { DINO_FILE_IDS, dinoFile, EGG_FILE, OBSTACLE_KINDS, obstacleFile } from './render/assetContract';
 import { createFreeScene } from './render/free/freeScene';
@@ -30,34 +35,56 @@ import { dinoPortraits } from './render/preview';
 import { createFpsSampler, nextTier, type Tier } from './render/quality';
 import type { ThemeId } from './render/themes';
 import { createHud } from './ui/hud';
+import { createResults } from './ui/results';
 import { createSelect } from './ui/select';
 import { createStageSelect } from './ui/stageSelect';
+import { createTutorialPrompt, type Gesture } from './ui/tutorialPrompt';
 
 const params = new URLSearchParams(location.search);
 const debugLen = Number(params.get('len')) || undefined;
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const showFps = params.get('fps') === '1';
 const debugMeter = Math.min(SA_METER_MAX, Math.max(0, Number(params.get('meter')) || 0));
-const debugStage: FreeStageId | null = (() => {
+const debugStage: StageId | null = (() => {
   const v = params.get('stage');
-  return isStageId(v) && v !== 'tutorial' ? v : null;
+  return isStageId(v) ? v : null;
 })();
+// ?obs=0 -> tanpa rintangan (khusus tes misi/save)
+const debugNoObs = params.get('obs') === '0';
 
-// Baca-saja: settings + unlock. Mode bebas S12 nggak nulis save.
+// Satu-satunya tempat yang nyentuh localStorage (mode privat = abaikan error).
 const kv: KV = {
-  get: (k) => {
+  get(k) {
     try {
       return localStorage.getItem(k);
     } catch {
       return null;
     }
   },
-  set: () => {},
-  remove: () => {},
+  set(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* mode privat */
+    }
+  },
+  remove(k) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* mode privat */
+    }
+  },
 };
-const save = loadSave(kv);
+let save: SaveV1 = loadSave(kv);
+if (saveIsNewer(kv)) {
+  const note = document.createElement('div');
+  note.className = 'notice';
+  note.textContent = 'Update game dulu ya, progres kamu dari versi yang lebih baru (nggak bakal ditimpa).';
+  document.body.append(note);
+}
 let dino: DinoId = save.lastDino;
-let stage: FreeStageId = debugStage ?? 'land';
+let stage: StageId = debugStage ?? 'land';
 
 document.body.classList.add('free');
 const portraits = dinoPortraits(DINO_IDS);
@@ -65,6 +92,8 @@ const selectRoot = document.querySelector<HTMLElement>('#select')!;
 const select = createSelect(selectRoot, portraits);
 const stageSelect = createStageSelect(selectRoot, portraits);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+const prompt = createTutorialPrompt(document.querySelector('#tprompt')!);
+const results = createResults(document.querySelector('#overlay')!);
 const hud = createHud(document.querySelector('#hud')!, document.querySelector('#overlay')!, document.querySelector('#countdown')!, () => pause());
 const software = isSoftwareRenderer(glRendererName());
 {
@@ -73,7 +102,9 @@ const software = isSoftwareRenderer(glRendererName());
   setLook(l === 'toon' || l === 'lite' || l === 'real' ? l : software || save.settings.quality === 'low' || (save.settings.quality === 'auto' && save.settings.tier === 'low') ? 'lite' : 'real');
 }
 const view = createFreeScene(canvas);
-const input = createAnalogInput(canvas);
+const input = createAnalogInput(canvas, { leftHanded: save.settings.leftHanded === true });
+view.setReduceMotion(save.settings.reduceMotion === true);
+const hitStop = createHitStop();
 if (params.get('debug') === '1') (window as unknown as { drFree: unknown }).drFree = { view, get state() { return state; } };
 
 const audio = createAudio(save.settings);
@@ -90,17 +121,78 @@ const fpsSampler = createFpsSampler(3);
 let sampling = false;
 
 const newSeed = () => fixedSeed ?? Math.floor(Math.random() * 2 ** 31);
-let state: FreeGame = pauseFree(createFreeGame(newSeed(), dino, stage, debugLen));
+const newGame = (): FreeGame => {
+  if (stage === 'tutorial') return createFreeTutorial(dino);
+  const g = createFreeGame(newSeed(), dino, stage, debugLen);
+  return debugNoObs ? { ...g, obstacles: [] } : g;
+};
+let state: FreeGame = pauseFree(newGame());
 let started = false;
+
+function saveSettings(patch: Partial<SaveV1['settings']>) {
+  save = { ...save, settings: { ...save.settings, ...patch } };
+  writeSave(kv, save);
+}
+
+/** Toggle setting (layar stage & jeda): musik, suara, gerak minim, kidal. */
+function settingsToggles(): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'toggles';
+  const mk = (key: 'music' | 'sfx' | 'reduceMotion' | 'leftHanded', on: string, off: string, apply: (v: boolean) => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toggle';
+    b.dataset.key = key;
+    const paint = () => {
+      const v = save.settings[key] === true;
+      b.textContent = v ? on : off;
+      b.classList.toggle('off', !v);
+      b.setAttribute('aria-pressed', String(v));
+    };
+    b.addEventListener('click', () => {
+      const v = save.settings[key] !== true;
+      saveSettings({ [key]: v });
+      apply(v);
+      paint();
+    });
+    paint();
+    return b;
+  };
+  row.append(
+    mk('music', '🎵 Musik', '🔇 Musik', (v) => audio.setMusic(v)),
+    mk('sfx', '🔊 Suara', '🔇 Suara', (v) => audio.setSfx(v)),
+    mk('reduceMotion', '🫨 Gerak minim: on', '🫨 Gerak minim: off', (v) => view.setReduceMotion(v)),
+    mk('leftHanded', '🫲 Kidal: on', '🫲 Kidal: off', (v) => input.setLeftHanded(v)),
+  );
+  return row;
+}
+
+const vibrate = (p: number | number[]) => {
+  if (!save.settings.reduceMotion) navigator.vibrate?.(p);
+};
+
+/** Progres misi live: "🥚 12/70 · 🪨 3/10 · …" */
+function updateMissions() {
+  if (!started || state.stageId === 'tutorial') return hud.setMissions(null);
+  const r = freeResult(state);
+  hud.setMissions(MISSIONS[state.stageId as FreeStageId].map((m) => missionProgress(m, r)).join(' · '));
+}
+
+const GESTURE: Record<TutorialStepId, Gesture> = { steer: 'swipe-lr', jump: 'swipe-up', slide: 'swipe-down', ba: 'tap', sa: 'tap', coins: null };
+const KEYS: Record<TutorialStepId, string> = { steer: 'PC: ← / →', jump: 'PC: Spasi', slide: 'PC: ↓ / S', ba: 'PC: J', sa: 'PC: K', coins: '' };
 
 const themeFiles = (t: ThemeId) => OBSTACLE_KINDS.map((k) => obstacleFile(t, k));
 const loadInBackground = (files: string[]) => void loadAssets(files).then(() => view.assetsReady());
 
+const themeOf = (st: StageId): ThemeId => (st === 'tutorial' ? 'land' : STAGES[st].theme);
+
 function startRun() {
-  const g = createFreeGame(newSeed(), dino, stage, debugLen);
+  const g = newGame();
   state = startFreeCountdown({ ...g, player: { ...g.player, meter: debugMeter || g.player.meter } });
+  hitStop.reset();
+  prompt.hide();
   view.setDino(dino);
-  view.setTheme(STAGES[stage].theme);
+  view.setTheme(themeOf(stage));
   view.reset(state);
   input.read();
   hud.hideOverlay();
@@ -109,7 +201,10 @@ function startRun() {
   started = true;
   document.body.classList.remove('menu');
   audio.duck(false);
-  audio.playMusic(STAGES[stage].theme);
+  audio.setDanger(false);
+  hud.setVignette(0, 1);
+  audio.playMusic(themeOf(stage));
+  updateMissions();
   fpsSampler.reset();
   sampling = save.settings.quality === 'auto' && tier !== 'low';
 }
@@ -118,6 +213,10 @@ function toMenu() {
   started = false;
   document.body.classList.add('menu');
   hud.setTimer(null);
+  hud.setMissions(null);
+  hud.setVignette(0, 1);
+  prompt.hide();
+  audio.setDanger(false);
 }
 
 function pickStage() {
@@ -127,24 +226,20 @@ function pickStage() {
   stageSelect.show({
     save,
     onPick: (id) => {
-      if (id === 'tutorial') return;
       stage = id;
-      view.setTheme(STAGES[id].theme);
-      loadInBackground(themeFiles(STAGES[id].theme));
-      pickDino();
+      view.setTheme(themeOf(id));
+      loadInBackground(themeFiles(themeOf(id)));
+      if (id === 'tutorial') startRun();
+      else pickDino();
     },
   });
-  // tutorial lama (lane) nggak cocok buat mode bebas
-  selectRoot.querySelector('.card.stage[data-id=tutorial]')?.remove();
-  const note = document.createElement('p');
-  note.className = 'total';
-  note.textContent = '🧪 Mode bebas 360 (uji coba)';
-  selectRoot.querySelector('h1')?.after(note);
+  selectRoot.append(settingsToggles());
   audio.playMusic('menu');
 }
 
 function pickDino() {
   toMenu();
+  if (stage === 'tutorial') return pickStage();
   const def = STAGES[stage];
   const locked: Partial<Record<DinoId, number>> = {};
   for (const d of DINO_IDS) if (!isDinoUnlocked(save, d)) locked[d] = UNLOCKS.dino[d];
@@ -152,9 +247,11 @@ function pickDino() {
     def.recommended,
     (id) => {
       dino = id;
+      save = { ...save, lastDino: id };
+      writeSave(kv, save);
       startRun();
     },
-    { recommended: def.recommended, stageName: def.name, onBack: pickStage, locked },
+    { recommended: def.recommended, stageName: def.name, onBack: pickStage, locked, missions: { stage: def.id, stars: save.stars[def.id] } },
   );
 }
 
@@ -169,6 +266,7 @@ function pause() {
       { label: 'Ulangi', onPress: startRun },
       { label: 'Pilih stage', onPress: pickStage },
     ],
+    extra: settingsToggles(),
   });
   audio.duck(true);
 }
@@ -187,32 +285,50 @@ const EVENT_SFX: Partial<Record<FreeEvent['type'], SfxId>> = { hit: 'hit', break
 function handle(e: FreeEvent) {
   const fx = e.type === 'baStart' ? BA_SFX[state.player.dino] : e.type === 'saStart' ? SA_SFX[state.player.dino] : EVENT_SFX[e.type];
   if (fx && !(e.type === 'waveStart' && e.wave === 0)) audio.sfx(fx);
+  if (e.type === 'hit' || e.type === 'break' || e.type === 'egg' || e.type === 'setComplete') updateMissions();
   if (e.type === 'hit') {
-    view.hit();
-    navigator.vibrate?.(80);
+    view.hit(state, e.obstacleId);
+    hitStop.trigger(HIT_FEEL.stop);
+    vibrate(HIT_FEEL.vibrateMs);
   } else if (e.type === 'break' && e.x !== undefined && e.z !== undefined) {
     view.breakAt(e.x, e.z, state.player.z);
-    navigator.vibrate?.(30);
+    vibrate(30);
   } else if (e.type === 'egg' && e.x !== undefined && e.z !== undefined) {
     view.eggAt(e.x, e.z, state.player.z);
-    navigator.vibrate?.(10);
+    vibrate(10);
+  } else if (e.type === 'setComplete') {
+    hud.pop('x2!');
+    audio.sfx('star');
+    vibrate([15, 30, 15]);
+  } else if (e.type === 'tutorialPrompt' && e.step !== undefined) {
+    const st = FREE_TUTORIAL_STEPS[e.step];
+    prompt.show(st.prompt, GESTURE[st.id], KEYS[st.id] || undefined);
+    vibrate(30);
+  } else if (e.type === 'tutorialStepDone') {
+    prompt.hide();
+  } else if (e.type === 'tutorialDone') {
+    save = { ...loadSave(kv), tutorialDone: true };
+    writeSave(kv, save);
   } else if (e.type === 'saStart') {
-    navigator.vibrate?.([20, 40, 20]);
+    vibrate([20, 40, 20]);
   } else if (e.type === 'saDenied') {
     hud.denied();
   } else if (e.type === 'waveStart' && e.wave !== undefined) {
     if (e.wave === 2) {
       hud.banner('Wave 3! NGEBUT!', true);
-      navigator.vibrate?.([100, 50, 100]);
+      hud.setVignette(0.5, 1);
+      audio.setDanger(true);
+      vibrate([100, 50, 100]);
     } else if (e.wave === 1) hud.banner('Wave 2!');
   } else if (e.type === 'waveFailed') {
-    navigator.vibrate?.([60, 60, 120]);
+    vibrate([60, 60, 120]);
     hud.showOverlay({
       title: 'Coba lagi!',
       subtitle: `Mulai lagi dari Wave ${(e.wave ?? 0) + 1}`,
       button: 'Ulangi wave',
       onPress: () => {
         state = retryFreeWave(state);
+        hitStop.reset();
         view.reset(state);
         input.read();
         hud.hideOverlay();
@@ -223,7 +339,7 @@ function handle(e: FreeEvent) {
       ],
     });
   } else if (e.type === 'timeUp') {
-    navigator.vibrate?.([60, 60, 120]);
+    vibrate([60, 60, 120]);
     hud.showOverlay({
       title: 'Waktu habis!',
       subtitle: `Sampai ${Math.round((state.maxZ / state.map.length) * 100)}% jalur. Gas lagi!`,
@@ -231,20 +347,42 @@ function handle(e: FreeEvent) {
       onPress: startRun,
       alt: { label: 'Pilih stage', onPress: pickStage },
     });
+  } else if (e.type === 'finished' && state.stageId === 'tutorial') {
+    finishTutorial();
   } else if (e.type === 'finished') {
-    const left = Math.ceil(state.timeLeft);
-    hud.showOverlay({
-      title: 'Finish! 🏁',
-      subtitle: `Sisa waktu ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · 🥚 ${state.runStats.eggs} · kena ${state.runStats.hits}x`,
-      button: 'Main lagi',
-      onPress: startRun,
-      alt: { label: 'Pilih stage', onPress: pickStage },
-    });
+    finishStage(state.stageId as FreeStageId);
   }
 }
 
+function finishTutorial() {
+  prompt.hide();
+  hud.showOverlay({
+    title: 'Siap!',
+    subtitle: 'Lo udah jago. Pilih stage pertama!',
+    button: 'Pilih stage',
+    onPress: pickStage,
+    alt: { label: 'Ulangi tutorial', onPress: startRun },
+  });
+}
+
+/** Tamat: nilai misi, simpan bintang terbaik (ambil ulang save dulu, tab lain mungkin udah nyimpen). */
+function finishStage(st: FreeStageId) {
+  const r = freeResult(state);
+  audio.setDanger(false);
+  hud.setVignette(0, 1);
+  hud.setMissions(null);
+  save = loadSave(kv);
+  const res = evaluateRun(st, r);
+  const hadStars = save.stars[st];
+  const out = applyResult(save, st, res, r.eggs);
+  save = out.save;
+  writeSave(kv, save);
+  out.newStars.forEach((_, k) => setTimeout(() => audio.sfx('star'), (0.4 + k * 0.3) * 1000));
+  results.show({ stage: st, results: res, hadStars, newStars: out.newStars, unlocked: out.unlocked, eggs: r.eggs, rocks: r.rocks, onNext: pickStage, onReplay: startRun });
+}
+
 view.setDino(dino);
-loadInBackground([...DINO_FILE_IDS.map(dinoFile), EGG_FILE, ...themeFiles(STAGES[stage].theme)]);
+loadInBackground([...DINO_FILE_IDS.map(dinoFile), EGG_FILE, ...themeFiles(themeOf(stage))]);
 if (debugStage) startRun();
 else pickStage();
 
@@ -284,20 +422,25 @@ function frame(now: number) {
   }
 
   const inp = input.read();
-  const actions = state.status === 'running' ? inp.actions : [];
+  // hit-stop 60 ms: logika + render ditahan, aksi yang masuk di-buffer lalu dijalankan sesudahnya
+  const held = hitStop.frame(frameDt, state.status === 'running' ? inp.actions : []);
+  const actions = state.status === 'running' ? held.actions : [];
+  const stepDt = hitStop.active ? 0 : held.dt;
   for (const a of actions) if (a === 'jump') audio.sfx('jump');
   else if (a === 'slide') audio.sfx('duck');
   const cd = countdownValue(state);
   if (cd !== lastCountdown && cd !== null) audio.sfx('countdown_tick');
   lastCountdown = cd;
 
-  const r = stepFree(state, { active: inp.active, ax: inp.ax, actions }, frameDt);
-  state = r.state;
-  r.events.forEach(handle);
+  if (stepDt > 0 || state.status !== 'running') {
+    const r = stepFree(state, { active: inp.active, ax: inp.ax, actions }, stepDt);
+    state = r.state;
+    r.events.forEach(handle);
+  }
 
-  view.update(state, started && state.status === 'running' ? frameDt : 0);
+  view.update(state, started && state.status === 'running' ? stepDt * freeTimeScale(state) : 0);
   hud.update(state);
-  hud.setTimer(started ? state.timeLeft : null);
+  hud.setTimer(started && state.stageId !== 'tutorial' ? state.timeLeft : null);
   input.setMeter(state.player.meter / SA_METER_MAX);
 
   if (showFps) {

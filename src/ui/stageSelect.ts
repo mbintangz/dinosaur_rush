@@ -30,7 +30,7 @@ export function createStageSelect(root: HTMLElement, portraits: Record<DinoId, s
         let side = '';
         if (id === 'tutorial') {
           title = 'Tutorial';
-          info = 'Belajar geser, lompat, nunduk & jurus · ±45 dtk';
+          info = 'Belajar belok, lompat, sliding & jurus · ±1 menit';
           if (!save.tutorialDone) {
             side = '<span class="badge">Mulai di sini!</span>';
             b.classList.add('on');
