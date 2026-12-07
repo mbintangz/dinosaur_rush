@@ -19,6 +19,8 @@ export interface SurfaceOpts {
   scale?: number;
   /** Punggung gelap -> perut terang + rim light (buat makhluk). */
   countershade?: boolean;
+  /** Slot luka lecet (art book v0.3 §9), cuma buat body dino. */
+  wounds?: boolean;
 }
 
 export type SurfaceMaterial = THREE.MeshStandardMaterial | THREE.MeshToonMaterial | THREE.MeshLambertMaterial;
@@ -81,6 +83,45 @@ const MASK: Record<Exclude<Pattern, 'none'>, [number, number, number, number]> =
   ground: [0.7, 0.1, 0, 0.2],
 };
 
+/** Maks luka aktif per material (uniform array, 0 draw call tambahan). */
+export const WOUND_SLOTS = 4;
+export interface Wound {
+  x: number;
+  y: number;
+  z: number;
+  /** Radius penuh di object-space; 0 = slot kosong. */
+  r: number;
+  /** Waktu kena (detik game), buat animasi mekar + pilih slot tertua. */
+  t: number;
+}
+
+export const clearWounds = (): Wound[] => Array.from({ length: WOUND_SLOTS }, () => ({ x: 0, y: 0, z: 0, r: 0, t: 0 }));
+
+/** Luka baru masuk slot kosong, kalau penuh timpa yang paling tua. Pure. */
+export function addWound(slots: Wound[], p: { x: number; y: number; z: number }, r: number, t: number): Wound[] {
+  const out = slots.map((w) => ({ ...w }));
+  let i = out.findIndex((w) => w.r <= 0);
+  if (i < 0) i = out.reduce((best, w, j) => (w.t < out[best].t ? j : best), 0);
+  out[i] = { x: p.x, y: p.y, z: p.z, r, t };
+  return out;
+}
+
+/** Mekar 0..1 dalam 0.3 dtk (ease-out). */
+export function woundGrow(age: number): number {
+  const k = Math.min(Math.max(age / 0.3, 0), 1);
+  return 1 - (1 - k) * (1 - k);
+}
+
+/** Tulis slot luka ke uniform material; `now` = waktu game sekarang. */
+export function setWounds(mat: THREE.Material, slots: Wound[], now: number): void {
+  const u = mat.userData.surf as { uWounds: { value: THREE.Vector4[] } } | undefined;
+  if (!u) return;
+  slots.forEach((w, i) => {
+    const v = u.uWounds.value[i];
+    if (v) v.set(w.x, w.y, w.z, w.r > 0 ? w.r * woundGrow(now - w.t) : 0);
+  });
+}
+
 const VERT_HEAD = /* glsl */ `
 varying vec3 vSurfPos;
 varying vec3 vSurfNrm;
@@ -104,6 +145,10 @@ uniform vec3 uSurfOffset;
 uniform vec3 uRimColor;
 uniform float uRimStrength;
 float surfPat;
+float surfWound;
+#ifdef SURF_WOUND
+uniform vec4 uWounds[${WOUND_SLOTS}];
+#endif
 `;
 const FRAG_COLOR = /* glsl */ `
 #include <color_fragment>
@@ -121,10 +166,39 @@ surfPat = 0.5;
 #ifdef SURF_COUNTER
 diffuseColor.rgb *= mix(1.16, 0.86, smoothstep(-0.7, 0.9, normalize(vSurfNrm).y));
 #endif
+surfWound = 0.0;
+#ifdef SURF_WOUND
+{
+  // Lecet = sisik terkikis (lebih pucat + kasar) + 3-4 goresan sejajar merah-coklat. Sengaja bukan gore.
+  float area = 0.0;
+  float scratch = 0.0;
+  for (int i = 0; i < ${WOUND_SLOTS}; i++) {
+    vec4 w = uWounds[i];
+    if (w.w <= 0.0) continue;
+    vec3 d = vSurfPos - w.xyz;
+    float k = 1.0 - smoothstep(0.45, 1.0, length(d) / w.w);
+    if (k <= 0.0) continue;
+    area = max(area, k);
+    // Arah gores beda per luka (dari posisi), garis dipatah-patah noise biar nggak kayak stiker.
+    float ang = fract(dot(w.xyz, vec3(12.9898, 78.233, 37.719))) * 3.1416;
+    vec3 dir = normalize(vec3(cos(ang), 0.45, sin(ang)));
+    float brk = texture2D(uSurfNoise, (vSurfPos.xz + vSurfPos.y) * 4.0).r;
+    float s = fract(dot(d, dir) * 3.2 / w.w + brk * 0.35);
+    float line = 1.0 - smoothstep(0.04, 0.14, abs(s - 0.5));
+    scratch = max(scratch, line * smoothstep(0.25, 0.75, k) * smoothstep(0.35, 0.6, brk + 0.2));
+  }
+  if (area > 0.0) {
+    float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(1.15, 1.02, 0.95), area * 0.45);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.08, 0.06), scratch * 0.9);
+    surfWound = area;
+  }
+}
+#endif
 `;
 const FRAG_ROUGH = /* glsl */ `
 #include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor * (1.15 - surfPat * 0.3), 0.04, 1.0);
+roughnessFactor = clamp(roughnessFactor * (1.15 - surfPat * 0.3) + surfWound * 0.25, 0.04, 1.0);
 `;
 const FRAG_EMISSIVE = /* glsl */ `
 #include <emissivemap_fragment>
@@ -141,6 +215,7 @@ function inject(mat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial, o: 
   const defines: Record<string, string> = {};
   if (pattern !== 'none' && patterns) defines.SURF_PATTERN = '';
   if (o.countershade) defines.SURF_COUNTER = '';
+  if (o.wounds) defines.SURF_WOUND = '';
   if (!Object.keys(defines).length) return;
   mat.defines = { ...(mat.defines ?? {}), ...defines };
   const mask = pattern === 'none' ? [0, 0, 0, 0] : MASK[pattern];
@@ -152,6 +227,7 @@ function inject(mat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial, o: 
     uSurfOffset: { value: new THREE.Vector3() },
     uRimColor: mood.rimColor,
     uRimStrength: mood.rimStrength,
+    uWounds: { value: Array.from({ length: WOUND_SLOTS }, () => new THREE.Vector4()) },
   };
   mat.userData.surf = uniforms;
   const standard = (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial === true;
