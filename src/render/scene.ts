@@ -162,13 +162,14 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 120);
 
-  const hemi = new THREE.HemisphereLight(0xffffff, theme.bounce, lit ? 0.5 : 1.4);
+  const hemi = new THREE.HemisphereLight(0xffffff, theme.bounce, look === 'real' ? 0.5 : look === 'lite' ? 1.0 : 1.4);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(lit ? 0xfff1d6 : 0xffffff, lit ? 2.2 : 1.6);
   sun.position.set(...SUN_DIR);
   scene.add(sun);
   const applyEnv = () => {
-    scene.environment = lit ? env.build(skyOf(theme)) : null;
+    // env PMREM cuma buat 'real'; 'lite' (HP lemah / renderer software) cukup hemi + sun.
+    scene.environment = look === 'real' ? env.build(skyOf(theme)) : null;
     scene.environmentIntensity = 0.75;
   };
   applyEnv();
