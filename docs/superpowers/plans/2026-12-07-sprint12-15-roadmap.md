@@ -28,7 +28,7 @@ Sementara pakai saran tim (tangbin belum jawab): bayangan asli di high/mid dan b
 | Sprint | Isi | Deliverable yang bisa dicoba tangbin |
 |---|---|---|
 | **S12 Core 360** | Analog + steering + lompat/sliding, peta rally + batas, rintangan 2D, collision, timer, wave final 1.5x, kamera tinggi ikut heading. Di belakang flag `?mode=free`, mode lama tetap jadi default. | Link `?mode=free`: 3 stage bisa dimainin sampai finish di Poco F5, visual masih yang sekarang. |
-| **S13 Aksi + konten** | BA/SA ngarah ke heading (T-Rex seruduk + kepala besar). Tutorial baru. Misi disesuaikan (timer). Koin set + multiplier x2 (logika). Bot balance. Mode bebas jadi default, kode lane + chaser dihapus. | Game utuh versi baru: tutorial → 3 stage → bintang, semua jalan. |
+| **S13 Aksi + konten** | BA/SA ngarah ke heading (T-Rex seruduk + kepala besar). Tutorial baru. Misi disesuaikan (timer). Koin set + multiplier x2 (logika). Bot balance. Mode bebas jadi default, kode lane + chaser dihapus. Setting baru "Kurangi goyang" (shake kamera maks 0.6, getaran off; disimpan di save) dan mode kidal. | Game utuh versi baru: tutorial → 3 stage → bintang, semua jalan. |
 | **S14 Animasi + hancur** | Gait prosedural tiap dino (IK kaki, ekor pegas, condong saat belok, frekuensi ikut speed). Pecahan pre-fracture (Blender, script di-commit) + debris + hit-stop + shake. | Dino lari kerasa hidup. Batu pecah jadi bongkahan. |
 | **S15 VFX + tuning** | Stage 2: jejak pasir/lumpur, debu lit, busa air. Partikel GPU detail di semua stage. VFX koin (spark, terbang ke counter, x2). Bayangan per tier. Tuning Poco F5 + rem darurat auto-tier. | Tampilan final update ini, ≥ 50 fps di Poco F5 (tier high/mid). |
 
