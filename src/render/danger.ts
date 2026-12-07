@@ -16,6 +16,8 @@ export interface Danger {
   setBase(sky: number, fog: number): void;
   /** Batas meteor aktif (tier kualitas). */
   setMaxMeteors(n: number): void;
+  /** false = langit/kabut diurus mood per wave (look real/lite); meteor tetap jalan. */
+  setTint(on: boolean): void;
 }
 
 /** Langit & kabut jadi oranye-merah + meteor lewat di langit (dekor, di-pool). */
@@ -44,7 +46,9 @@ export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, 
   let spawnT = 0;
   let maxMeteors = METEORS;
 
+  let tint = true;
   const apply = () => {
+    if (!tint) return;
     sky.copy(baseSky).lerp(SKY_DANGER, level);
     fogCol.copy(baseFog).lerp(FOG_DANGER, level);
     renderer.setClearColor(sky);
@@ -52,6 +56,10 @@ export function createDanger(scene: THREE.Scene, renderer: THREE.WebGLRenderer, 
   };
 
   return {
+    setTint(on) {
+      tint = on;
+      apply();
+    },
     setMaxMeteors(n) {
       maxMeteors = n;
     },

@@ -12,7 +12,9 @@ import { groundAt, stepCrossed } from './vfxSim';
 import { createDanger } from './danger';
 import { createDust } from './dust';
 import { getLook, setSurfaceOffset, surface, surfaceMap } from './materials';
-import { createEnv, type SkyDef } from './env';
+import { createEnv, createSkyDome, type SkyDef } from './env';
+import { moodAt, stepLevel, WAVES, type Mood } from './mood';
+import { mood as moodUniforms } from './materials';
 import { createObstacleView } from './obstacles';
 import { createDecor } from './decor';
 import { createEggView } from './eggs';
@@ -155,7 +157,14 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   }
   const env = createEnv(renderer);
   const SUN_DIR: [number, number, number] = [4, 10, 3];
-  const skyOf = (t: Theme): SkyDef => ({ top: t.sky, horizon: t.fog, ground: t.bounce, sun: 0xfff1d6, sunDir: SUN_DIR });
+  // Matahari "keliatan" di langit ada di depan (biar senja dramatis); cahaya kunci tetap dari belakang-kanan
+  // supaya muka rintangan yang ngadep pemain nggak gelap.
+  const visualSun = (elev: number): [number, number, number] => {
+    const e = THREE.MathUtils.degToRad(elev);
+    return [-0.35, Math.tan(e), -1];
+  };
+  const skyOfMood = (t: Theme, m: Mood): SkyDef => ({ top: m.skyTop, horizon: m.horizon, ground: t.bounce, sun: m.sunColor, sunDir: visualSun(m.sunElev) });
+  const moodBase = (t: Theme) => ({ sky: t.sky, fog: t.fog, fogFar: t.fogFar });
 
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(theme.fog, theme.fogNear, theme.fogFar);
@@ -163,15 +172,42 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 120);
 
-  const hemi = new THREE.HemisphereLight(0xffffff, theme.bounce, look === 'real' ? 0.5 : look === 'lite' ? 1.0 : 1.4);
+  const HEMI = look === 'real' ? 0.5 : look === 'lite' ? 1.0 : 1.4;
+  const SUN = lit ? 2.2 : 1.6;
+  const hemi = new THREE.HemisphereLight(0xffffff, theme.bounce, HEMI);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(lit ? 0xfff1d6 : 0xffffff, lit ? 2.2 : 1.6);
+  const sun = new THREE.DirectionalLight(lit ? 0xfff1d6 : 0xffffff, SUN);
   sun.position.set(...SUN_DIR);
   scene.add(sun);
+  // Langit gradient + mood per wave (art bible bagian 12) cuma buat look real/lite; toon = gaya lama.
+  const skyDome = createSkyDome();
+  skyDome.mesh.visible = lit;
+  scene.add(skyDome.mesh);
+  let envs: THREE.Texture[] = [];
+  let moodLevel = 0;
+  let moodShown = -1;
   const applyEnv = () => {
-    // env PMREM cuma buat 'real'; 'lite' (HP lemah / renderer software) cukup hemi + sun.
-    scene.environment = look === 'real' ? env.build(skyOf(theme)) : null;
-    scene.environmentIntensity = 0.75;
+    // env PMREM (3, satu per wave) cuma buat 'real'; 'lite' (HP lemah / renderer software) cukup hemi + sun.
+    envs = look === 'real' ? env.build(WAVES.map((_, i) => skyOfMood(theme, moodAt(moodBase(theme), i)))) : [];
+    moodShown = -1;
+  };
+  const applyMood = () => {
+    if (!lit || moodShown === moodLevel) return;
+    moodShown = moodLevel;
+    const m = moodAt(moodBase(theme), moodLevel);
+    skyDome.set(skyOfMood(theme, m));
+    renderer.setClearColor(m.horizon);
+    fog.color.setHex(m.fog);
+    fog.far = m.fogFar;
+    sun.color.setHex(m.sunColor);
+    sun.intensity = SUN * m.sun;
+    const e = THREE.MathUtils.degToRad(m.sunElev);
+    sun.position.set(SUN_DIR[0], Math.tan(e) * 5, SUN_DIR[2]);
+    hemi.intensity = HEMI * m.fill;
+    scene.environmentIntensity = 0.75 * m.fill;
+    scene.environment = envs.length ? envs[Math.round(moodLevel)] : null;
+    moodUniforms.rimColor.value.setHex(m.rimColor);
+    moodUniforms.rimStrength.value = m.rimStrength;
   };
   applyEnv();
 
@@ -215,6 +251,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const eggView = createEggView(scene);
   const danger = createDanger(scene, renderer, fog);
   danger.setBase(theme.sky, theme.fog);
+  danger.setTint(!lit);
+  applyMood();
   const dust = createDust(scene);
   let lastDistance = 0;
   let dustT = 0;
@@ -269,6 +307,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       lastDistance = 0;
       fx.clear();
       danger.snap(0);
+      moodLevel = 0;
+      applyMood();
     },
     resetTo(st) {
       dinoX = CONFIG.laneX[st.player.lane];
@@ -277,6 +317,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       lastDistance = st.distance;
       fx.clear();
       danger.snap(st.wave === 2 ? 1 : 0);
+      moodLevel = st.wave;
+      applyMood();
     },
     setTheme(id, force = false) {
       if (id === theme.id && !force) return;
@@ -295,6 +337,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       fog.near = theme.fogNear;
       fog.far = theme.fogFar;
       danger.setBase(theme.sky, theme.fog);
+      applyMood();
       fx.setTheme(theme);
     },
     setTier(t) {
@@ -381,6 +424,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       fx.update(dt, worldSpeed);
       danger.setLevel(s.wave === 2 ? 1 : 0);
       danger.update(dt);
+      moodLevel = stepLevel(moodLevel, s.wave, dt);
+      applyMood();
       dust.update(s.chaserGap, dt);
 
       stripes.offset.y = s.distance / STRIPE_PERIOD;
@@ -401,6 +446,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       camera.position.set(dinoX * 0.45 + (Math.random() - 0.5) * shake, 6.2 + (Math.random() - 0.5) * shake, 6.8);
       camera.lookAt(dinoX * 0.3, 0, -6);
 
+      skyDome.mesh.position.copy(camera.position);
       renderer.render(scene, camera);
     },
   };
