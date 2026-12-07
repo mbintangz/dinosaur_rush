@@ -3,13 +3,14 @@ export const RIG = {
   vfovDeg: 58,
   pitchDeg: 51,
   /** Kamera ngarah ke titik segini di depan dino → dino di sepertiga bawah. */
-  lookAhead: 3.5,
-  /** Lebar tanah yang keliatan di posisi dino (2·halfWidth + 2). */
-  minWidth: 16,
+  lookAhead: 8,
+  /** Lebar tanah yang keliatan di posisi dino (±6 u, review Byakuya). */
+  minWidth: 12,
   /** Jarak minimal (layar lebar / landscape). */
   minDist: 14,
   yawTau: 0.25,
-  yawMaxRate: Math.PI,
+  /** 270°/dtk (review Byakuya). */
+  yawMaxRate: 1.5 * Math.PI,
   posTau: 0.12,
   far: 70,
 } as const;
@@ -45,7 +46,7 @@ export function visibleWidthAt(pose: Pose, p: Vec3, aspect: number): number {
   return 2 * depth * Math.tan(rad(RIG.vfovDeg) / 2) * aspect;
 }
 
-/** Pose kamera berikutnya: yaw ikut heading (τ 0.25, maks 180°/dtk), look-at ikut dino + lookAhead (τ 0.12). */
+/** Pose kamera berikutnya: yaw ikut heading (τ 0.25, maks 270°/dtk), look-at ikut dino + lookAhead (τ 0.12). */
 export function cameraPose(target: { x: number; z: number; heading: number }, prev: Pose | null, dt: number, aspect: number): Pose {
   const dist = rigDistance(aspect);
   let yaw = target.heading;

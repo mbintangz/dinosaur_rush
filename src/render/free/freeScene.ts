@@ -73,7 +73,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   let map: FreeGame['map'] | null = null;
   let corridor: THREE.Mesh | null = null;
   let tier: Tier = 'high';
-  const decorOpts = { half: FREE.halfWidth, margin: 2.4, behind: BEHIND, centerX: (z: number) => (map ? map.centerX(Math.max(0, z)) : 0) };
+  const decorOpts = { half: FREE.halfWidth, margin: 6, behind: BEHIND, centerX: (z: number) => (map ? map.centerX(Math.max(0, z)) : 0) };
   let decor: Decor = createDecor(scene, theme, TIERS[tier].decor, decorOpts);
 
   const finish = buildFinish(FREE.halfWidth * 2);
@@ -269,7 +269,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
 
       // kamera 3/4 tinggi (koordinat logic → render: z dibalik, relatif ke ref)
       pose = cameraPose({ x: p.x, z: p.z, heading: p.heading }, pose, dt, aspect);
-      lighting.setFog(pose.dist, Math.min(RIG.far - 2, pose.dist + 28));
+      lighting.setFog(pose.dist + 4, Math.min(RIG.far - 2, pose.dist + 40));
       const sh = shakeT > 0 ? shakeT * 1.2 : 0;
       camera.position.set(pose.eye.x + (Math.random() - 0.5) * sh, pose.eye.y + (Math.random() - 0.5) * sh, -(pose.eye.z - ref));
       camera.lookAt(pose.look.x, 0, -(pose.look.z - ref));
