@@ -12,6 +12,7 @@ import { createDanger } from './danger';
 import { createDust } from './dust';
 import { getLook, setSurfaceOffset, surface, surfaceMap } from './materials';
 import { createEnv, createSkyDome, type SkyDef } from './env';
+import { createAmbient } from './ambient';
 import { moodAt, stepLevel, WAVES, type Mood } from './mood';
 import { mood as moodUniforms } from './materials';
 import { createObstacleView } from './obstacles';
@@ -252,6 +253,11 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   danger.setBase(theme.sky, theme.fog);
   danger.setTint(!lit);
   applyMood();
+  // Partikel atmosfer (serbuk / pasir / kunang-kunang, bara + abu di wave 3); look toon = gaya lama tanpa ini.
+  const ambient = createAmbient(scene);
+  ambient.setVisible(lit);
+  ambient.setTheme(theme.id);
+  const DENSITY: Record<Tier, number> = { high: 1, mid: 0.7, low: 0.35 };
   const dust = createDust(scene);
   let lastDistance = 0;
   let dustT = 0;
@@ -335,6 +341,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       fog.far = theme.fogFar;
       danger.setBase(theme.sky, theme.fog);
       applyMood();
+      ambient.setTheme(theme.id);
     },
     setTier(t) {
       const prevDecor = TIERS[tier].decor;
@@ -344,6 +351,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       resize();
       danger.setMaxMeteors(spec.meteors);
       dust.setLimit(spec.puffs);
+      ambient.setDensity(DENSITY[t]);
       if (spec.decor !== prevDecor) {
         decor.dispose();
         decor = createDecor(scene, theme, spec.decor);
@@ -409,6 +417,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       danger.update(dt);
       moodLevel = stepLevel(moodLevel, s.wave, dt);
       applyMood();
+      if (lit) ambient.update(dt, worldSpeed, moodLevel, moodAt(moodBase(theme), moodLevel).lava);
       dust.update(s.chaserGap, dt);
 
       stripes.offset.y = s.distance / STRIPE_PERIOD;

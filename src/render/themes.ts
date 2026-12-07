@@ -110,7 +110,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   forest: {
     id: 'forest',
     sky: 0x8fc7a0,
-    fog: 0xd6ebcf,
+    fog: 0xb4d4b0,
     fogNear: 20,
     fogFar: 60,
     ground: 0x3f6b3a,
