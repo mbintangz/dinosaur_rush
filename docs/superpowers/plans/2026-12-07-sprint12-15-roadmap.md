@@ -9,7 +9,7 @@
 | # | Keputusan |
 |---|---|
 | 1 | Peta gaya rally. Jalur lebar berbatas, rute bebas, garis finish di ujung. Wave = zona di sepanjang jalan. |
-| 2 | Lepas jempol = dino berhenti. Sentuh analog = dino otomatis lari maju. Analog kiri/kanan = belok. Analog atas = lompat. Analog bawah = **sliding** (pengganti nunduk). |
+| 2 | Lepas jempol = dino tetap lari 1 detik, lalu berhenti perlahan. BA dan SA pakai 2 tombol di layar yang bisa dipencet tanpa dino berhenti. Sentuh analog = dino otomatis lari maju. Analog kiri/kanan = belok. Analog atas = lompat. Analog bawah = **sliding** (pengganti nunduk). |
 | 3 | Chaser dihapus. Rintangan lebih banyak. Tanpa bantuan setir. |
 | 4 | Wave final: dino lari 1.5x lebih cepat. |
 | 5 | Ada timer per stage. Lewat waktu = gagal. |
@@ -39,7 +39,7 @@ Sementara pakai saran tim (tangbin belum jawab): bayangan asli di high/mid dan b
 ## Risiko
 
 1. **Gesture analog atas/bawah vs belok.** Atas/bawah cuma kebaca kalau berupa *flick* (cepat dan dominan vertikal). Geseran yang dominan horizontal selalu dihitung belok. Wajib dites di Poco F5.
-2. **SA bentrok sama "tahan = lari".** Karena jempol nempel artinya lari, "tahan = SA" nggak bisa dipakai lagi. Usul: SA = **tap dua kali** (pas meter penuh). Ini nunggu jawaban tangbin.
+2. **Satu jempol pindah-pindah analog ↔ tombol.** Jeda 1 detik ngasih waktu buat pencet tombol. Tombolnya gede (72/64 px) dan zonanya dipisah dari analog. Opsi mode kidal (tombol di kiri) masuk S13.
 3. **Susah buat anak 5 tahun.** Belok bebas + rintangan lebih banyak + wave final 1.5x + tanpa bantuan setir. Stage 1 dibikin longgar, lalu susahnya naik bertahap. Celah lolos dijaga lewat tes.
 4. **Performa.** Partikel + pecahan + bayangan bisa nambah sampai +4–6 ms di Poco F5. Budget dicek tiap sprint.
 5. **Ubah core di tengah jalan.** Karena itu S12 jalan di belakang flag, biar link utama nggak rusak.
