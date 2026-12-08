@@ -33,7 +33,7 @@ import { createFreeScene } from './render/free/freeScene';
 import { glRendererName } from './render/glInfo';
 import { isSoftwareRenderer, setLook, setPatterns } from './render/materials';
 import { dinoPortraits } from './render/preview';
-import { createFpsSampler, nextTier, type Tier } from './render/quality';
+import { createFpsSampler, nextRung, rungOf, rungSpec, type Tier } from './render/quality';
 import type { ThemeId } from './render/themes';
 import { createHud } from './ui/hud';
 import { nextQuality, QUALITY_LABEL, showHowTo } from './ui/howTo';
@@ -129,6 +129,8 @@ const q = save.settings.quality;
 // Renderer software (CI/emulator): langsung tier low, kamera tinggi mode bebas render banyak.
 let tier: Tier = q === 'auto' ? (software ? 'low' : (save.settings.tier ?? 'high')) : q;
 view.setTier(tier);
+/** Anak tangga rem darurat aktif (cuma jalan di Grafis 'auto'). */
+let rung = rungOf(tier);
 const fpsSampler = createFpsSampler(3);
 let sampling = false;
 
@@ -203,6 +205,7 @@ function applyQuality(qs: SaveV1['settings']['quality']) {
   saveSettings({ quality: qs });
   tier = qs === 'auto' ? (software ? 'low' : (save.settings.tier ?? 'high')) : qs;
   view.setTier(tier);
+  rung = rungOf(tier);
   fpsSampler.reset();
   sampling = qs === 'auto' && started && tier !== 'low';
 }
@@ -465,6 +468,11 @@ let last = performance.now();
 let lastCountdown: number | null = null;
 let fpsFrames = 0;
 let fpsTime = 0;
+/** ?stats=1: anak tangga + fps sample + draw call + tris (buat screenshot dari HP). */
+const statsEl = params.get('stats') === '1' ? document.body.appendChild(document.createElement('div')) : null;
+if (statsEl) statsEl.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;font:11px monospace;color:#fff;background:#0008;padding:2px 6px;border-radius:4px;pointer-events:none';
+let statsAt = 0;
+let statsFrames = 0;
 
 function frame(now: number) {
   const rawDt = (now - last) / 1000;
@@ -475,14 +483,27 @@ function frame(now: number) {
     const avg = fpsSampler.avg();
     if (avg !== null) {
       sampling = false;
-      const next = nextTier(tier, avg);
-      if (next !== tier) {
-        tier = next;
-        view.setTier(tier);
-        // diingat (cuma turun), kecuali renderer software (CI/emulator)
-        if (!software) saveSettings({ tier });
+      const next = nextRung(rung, avg);
+      if (next !== rung) {
+        rung = next;
+        view.setRung(rung);
+        // sampel baru buat anak tangga berikutnya
+        fpsSampler.reset();
+        sampling = rung !== 'low';
+        const t = rungSpec(rung).tier;
+        // tier diingat (cuma turun), kecuali renderer software (CI/emulator)
+        if (t !== tier) {
+          tier = t;
+          if (!software) saveSettings({ tier });
+        }
       }
     }
+  }
+  if (statsEl && ++statsFrames && now - statsAt > 1000) {
+    const m = view.memory();
+    statsEl.textContent = `${rung} · ${Math.round((statsFrames * 1000) / (now - statsAt))} fps · ${((now - statsAt) / statsFrames).toFixed(1)} ms · ${m.calls} calls · ${(m.triangles / 1000).toFixed(1)}k tri`;
+    statsAt = now;
+    statsFrames = 0;
   }
 
   const inp = input.read();

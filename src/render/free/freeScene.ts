@@ -13,9 +13,9 @@ import { createDanger } from '../danger';
 import { createDecor, type Decor } from '../decor';
 import type { DinoView } from '../dino';
 import { createEggView } from '../eggs';
-import { createLighting } from '../lighting';
+import { createLighting, SHADOW_HALF } from '../lighting';
 import { addWound, clearWounds, setSurfaceOffset, setWounds, surface } from '../materials';
-import { TIERS, type Tier } from '../quality';
+import { rungOf, rungSpec, TIERS, type Rung, type Tier } from '../quality';
 import { blobTexture, buildFinish, makeDino, skinsFor } from '../scene';
 import { setBandaged } from '../dino';
 import { THEMES, type Theme, type ThemeId } from '../themes';
@@ -47,6 +47,8 @@ const BREAK_TRAUMA = 0.2;
 const BEHIND = 24;
 /** Di depan dino: sampai fog tebal (jarak kamera + 28 − mundurnya kamera). Hemat draw call. */
 const AHEAD = 45;
+/** Pusat frustum bayangan di depan dino (u). */
+const SHADOW_AHEAD = 6;
 const GRASS = 240;
 
 export interface FreeSceneView {
@@ -69,6 +71,8 @@ export interface FreeSceneView {
   /** Set telur lengkap (x2): ring emas besar + bintang/serpih di dino. */
   setBurst(s: FreeGame): void;
   setTier(t: Tier): void;
+  /** Rem darurat auto-tier (S15 T5). */
+  setRung(r: Rung): void;
   assetsReady(): void;
   memory(): { geometries: number; textures: number; calls: number; triangles: number; programs: number };
 }
@@ -87,6 +91,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(GRASS, GRASS), grassMat);
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.04;
+  grass.receiveShadow = true;
   scene.add(grass);
 
   const blob = new THREE.Mesh(
@@ -102,6 +107,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   let map: FreeGame['map'] | null = null;
   let corridor: THREE.Mesh | null = null;
   let tier: Tier = 'high';
+  let rung: Rung = 'full';
   const decorOpts = { half: FREE.halfWidth, margin: 6, farGap: 22, behind: BEHIND, centerX: (z: number) => (map ? map.centerX(Math.max(0, z)) : 0) };
   let decor: Decor = createDecor(scene, theme, TIERS[tier].decor, { ...decorOpts, tier });
 
@@ -172,9 +178,24 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       corridor = null;
     }
     if (!map) return;
-    corridor = buildCorridor(map, theme);
+    corridor = buildCorridor(map, theme, rungSpec(rung).flatTrack);
+    corridor.receiveShadow = true;
     scene.add(corridor);
   };
+  /** Bayangan per tier (art book §3): high = dino + rintangan, mid = dino saja, low = blob. */
+  const applyShadow = () => {
+    const size = rungSpec(rung).shadow;
+    lighting.setShadow(lit ? size : 0);
+    const on = lighting.shadow > 0;
+    dino.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = on;
+    });
+    obstacles.setCast(on && size === 1024);
+    obstacles.setBlob(!lit ? 'off' : size === 1024 && on ? 'outside' : size === 512 && on ? 'all' : 'off');
+    blob.visible = lit && !on;
+  };
+
+  applyShadow();
 
   return {
     resize,
@@ -228,6 +249,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       dinoId = id;
       dino = makeDino(id);
       scene.add(dino.group);
+      applyShadow();
       if (!force) gait = createGait(GAITS[id]);
     },
     reset(s) {
@@ -262,6 +284,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       decor = createDecor(scene, theme, TIERS[tier].decor, { ...decorOpts, tier });
       obstacles.dispose();
       obstacles = createObstacleInstances(scene, skinsFor(theme), BEHIND, AHEAD);
+      applyShadow();
       grassMat.color.setHex(theme.ground);
       lighting.setTheme(theme);
       lighting.apply();
@@ -272,16 +295,24 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       rebuildCorridor();
     },
     setTier(t) {
+      this.setRung(rungOf(t));
+    },
+    setRung(r) {
+      const flat = rungSpec(rung).flatTrack;
+      rung = r;
+      const t = rungSpec(r).tier;
       const prev = TIERS[tier].decor;
       const prevSlots = rippleSlots(tier);
       tier = t;
       const spec = TIERS[t];
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, spec.pixelRatioCap));
+      if (rungSpec(r).flatTrack !== flat) rebuildCorridor();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, rungSpec(r).pixelRatioCap));
       resize();
       ambient.setDensity(DENSITY[t]);
       danger.setMaxMeteors(spec.meteors);
       fx.setLimit(spec.vfx);
       debris.setTier(t);
+      applyShadow();
       if (spec.trail !== !!trail) {
         trail?.dispose();
         trail = spec.trail ? createTrailMap(scene) : null;
@@ -439,6 +470,11 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       finish.position.set(s.map.centerX(len), 0, -(len - ref));
       finish.visible = s.status !== 'finished' && len - ref < 80;
 
+      // frustum bayangan: pusat 6 u di depan dino (Byakuya), dipasang sebelum sync buat blob rintangan
+      const sx = p.x + Math.sin(p.heading) * SHADOW_AHEAD;
+      const sz = -Math.cos(p.heading) * SHADOW_AHEAD;
+      lighting.follow(sx, sz);
+      obstacles.setShade(sx, sz, SHADOW_HALF);
       obstacles.sync(s.obstacles, ref, s.brokenIds);
       eggView.sync(s.eggs, s.collected, ref, clock);
 
