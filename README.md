@@ -16,7 +16,7 @@ Main satu jempol di HP (nyetir bebas pakai joystick di layar), satu stage 1,5 sa
 | Yang mau ikut ngoding | [Panduan kontribusi](CONTRIBUTING.md) |
 | Yang mau mantau tim | [Virtual office (repo terpisah)](https://github.com/mbintangz/virtual-office) |
 | Yang mau tau arah game-nya | [Dokumen desain v1](docs/superpowers/specs/2026-12-06-dinosaur-rush-design.md) |
-| Yang mau tau detail sprint | Rencana [S1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [S2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) · [S3](docs/superpowers/plans/2026-12-06-sprint3-waves-danger.md) · [S4](docs/superpowers/plans/2026-12-06-sprint4-stages-tutorial.md) · [S5](docs/superpowers/plans/2026-12-06-sprint5-missions-progress.md) · [S6](docs/superpowers/plans/2026-12-06-sprint6-assets-audio-perf.md) · [S7](docs/superpowers/plans/2026-12-06-sprint7-polish.md) · [S8–S11](docs/superpowers/plans/2026-12-07-sprint8-11-roadmap.md) · [S12–S15](docs/superpowers/plans/2026-12-07-sprint12-15-roadmap.md) · [S12](docs/superpowers/plans/2026-12-07-sprint12-core-360.md) · [S13](docs/superpowers/plans/2026-12-07-sprint13-actions-content.md) · [S14](docs/superpowers/plans/2026-12-08-sprint14-anim-destruction.md) |
+| Yang mau tau detail sprint | Rencana [S1](docs/superpowers/plans/2026-12-06-sprint1-core-runner.md) · [S2](docs/superpowers/plans/2026-12-06-sprint2-dinos-attacks.md) · [S3](docs/superpowers/plans/2026-12-06-sprint3-waves-danger.md) · [S4](docs/superpowers/plans/2026-12-06-sprint4-stages-tutorial.md) · [S5](docs/superpowers/plans/2026-12-06-sprint5-missions-progress.md) · [S6](docs/superpowers/plans/2026-12-06-sprint6-assets-audio-perf.md) · [S7](docs/superpowers/plans/2026-12-06-sprint7-polish.md) · [S8–S11](docs/superpowers/plans/2026-12-07-sprint8-11-roadmap.md) · [S12–S15](docs/superpowers/plans/2026-12-07-sprint12-15-roadmap.md) · [S12](docs/superpowers/plans/2026-12-07-sprint12-core-360.md) · [S13](docs/superpowers/plans/2026-12-07-sprint13-actions-content.md) · [S14](docs/superpowers/plans/2026-12-08-sprint14-anim-destruction.md) · [S15](docs/superpowers/plans/2026-12-08-sprint15-vfx-tuning.md) |
 
 ## Status sekarang: Sprint 1–13 ✅, Sprint 14–15 🚧
 
@@ -34,9 +34,8 @@ Yang **sudah bisa dimainkan** di link di atas (detail lengkapnya di [panduan car
 | S9–S10 | Tampilan baru "stylized realism": material procedural, model dino baru (detail lebih banyak), palet stage baru, suasana langit per wave (pagi cerah → sore emas → senja bahaya), VFX debu, percikan, partikel atmosfer | ✅ |
 | S12 | **Gerak bebas 360**: joystick mengambang satu jempol, belok bebas di jalur rally yang berkelok dan berbatas, flick atas = lompat, flick bawah = sliding, rintangan 2D, **timer per stage**, wave final 1,5x lebih cepat, kamera tinggi ikut arah hadap | ✅ |
 | S13 | **Aksi + konten**: tombol BA/SA di layar, serangan ngarah ke depan dino (T-Rex: Seruduk dan Kepala Raksasa), **set koin x2**, misi baru (**⏱️ Cepat** gantiin "pakai dino jagoan"), **tutorial baru**, luka lecet per nyawa + feedback kena (hit-stop, kedip, getar), danger wave 3, setting **🫨 Gerak minim** dan **🫲 Kidal**, chaser dan mode 3 jalur dihapus | ✅ |
-| S11 | Tuning performa per device + tes di HP asli | 🚧 |
 | S14 | Animasi lari tiap dino (gait), nyawa tinggal 1 = perban + jalan pincang, batu pecah jadi bongkahan | 🚧 |
-| S15 | VFX lanjutan (jejak pasir/lumpur, busa air, efek koin), bayangan per tier, tuning performa | 🚧 |
+| S15 (+S11) | **VFX + tuning**: air beriak + percikan di rawa/lumpur, jejak kaki pasir/lumpur, koin loncat + terbang ke counter + ledakan x2, bayangan asli (Tinggi 1024 / Menengah 512 / Rendah bulatan), tangga penurunan kualitas darurat, `?stats=1`. S11 (tuning per device) digabung ke sini | ✅ |
 
 Nanti dibungkus jadi app Android, iOS, dan PC (Phase 2).
 
@@ -83,6 +82,7 @@ Bisa dipakai di lokal maupun di link Pages, contoh `https://mbintangz.github.io/
 | `?meter=100` | Mulai dengan bar jurus penuh (ngetes SA) |
 | `?obs=0` | Tanpa rintangan (ngetes misi/unlock, layar Tamat) |
 | `?look=toon` | Ganti tampilan buat A/B: `real` (lengkap), `lite` (tanpa pola, lebih ringan), `toon` (gaya lama) |
+| `?stats=1` | Overlay kecil: tingkat grafis (rung) · FPS · ms · draw call · ribu segitiga. Buat ngecek performa di HP |
 | `?debug=1` | Pasang `window.drFree` (state game dan scene, read-only) buat QA dan skrip tes |
 
 `?mode=lane` dari link lama diabaikan: game tetap kebuka di mode bebas.
