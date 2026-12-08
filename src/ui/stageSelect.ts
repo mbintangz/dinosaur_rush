@@ -1,7 +1,9 @@
 import { DINOS, type DinoId } from '../logic/dinos';
 import { STAGE_ORDER, STAGES, type StageId } from '../logic/stages';
-import { CONFIG } from '../logic/config';
 import { isStageUnlocked, stageStars, totalStars, UNLOCKS, type SaveV1 } from '../logic/progress';
+
+/** 120 → "2:00" (batas waktu stage). */
+export const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
 
 export interface StageSelect {
   show(opts: { save: SaveV1; onPick: (id: StageId) => void }): void;
@@ -40,7 +42,7 @@ export function createStageSelect(root: HTMLElement, portraits: Record<DinoId, s
           title = def.name;
           if (open) {
             const n = stageStars(save, id);
-            info = `${'⭐'.repeat(n)}${'☆'.repeat(5 - n)} · ${Math.round(def.length / CONFIG.runSpeed)} dtk`;
+            info = `${'⭐'.repeat(n)}${'☆'.repeat(5 - n)} · ⏱️ ${mmss(def.timeLimit)}`;
             const img = portraits[def.recommended];
             side = img ? `<img class="rec" alt="Rekomendasi ${DINOS[def.recommended].name}" src="${img}">` : '';
           } else {

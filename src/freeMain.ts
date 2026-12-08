@@ -23,6 +23,7 @@ import {
 import { createHitStop, HIT_FEEL } from './logic/free/hitStop';
 import { createFreeTutorial, FREE_TUTORIAL_STEPS, type TutorialStepId } from './logic/free/tutorial';
 import { evaluateRun, MISSIONS, missionProgress } from './logic/missions';
+import { createMissionList } from './ui/missionList';
 import { countdownValue } from './logic/common';
 import { applyResult, isDinoUnlocked, loadSave, saveIsNewer, UNLOCKS, writeSave, type KV, type SaveV1 } from './logic/progress';
 import { isStageId, STAGES, type StageId } from './logic/stages';
@@ -283,6 +284,19 @@ function pickDino() {
   );
 }
 
+/** Jeda: daftar misi + progres live (bukan tutorial), lalu toggle setting. */
+function pauseExtra(): HTMLElement {
+  const box = document.createElement('div');
+  if (state.stageId !== 'tutorial') {
+    const ml = document.createElement('div');
+    const st = state.stageId as FreeStageId;
+    createMissionList(ml).render(st, freeResult(state), save.stars[st]);
+    box.append(ml);
+  }
+  box.append(settingsToggles());
+  return box;
+}
+
 function pause() {
   if (!started || (state.status !== 'running' && state.status !== 'countdown')) return;
   state = pauseFree(state);
@@ -294,7 +308,7 @@ function pause() {
       { label: 'Ulangi', onPress: startRun },
       { label: 'Pilih stage', onPress: pickStage },
     ],
-    extra: settingsToggles(),
+    extra: pauseExtra(),
   });
   audio.duck(true);
 }
