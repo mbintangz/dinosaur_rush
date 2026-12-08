@@ -21,6 +21,7 @@ test('sampler averages after 3s only', () => {
   expect(s.avg()).toBeCloseTo(50, 0);
 });
 test('tier values per decision', () => {
-  expect(TIERS.low).toEqual({ pixelRatioCap: 1, decor: 0.5, meteors: 4, puffs: 12, vfx: 32 });
+  expect(TIERS.low).toEqual({ pixelRatioCap: 1, decor: 0.5, meteors: 4, puffs: 12, vfx: 32, trail: false });
+  expect([TIERS.high.trail, TIERS.mid.trail]).toEqual([true, true]);
   expect(TIERS.mid.pixelRatioCap).toBe(1.5);
 });

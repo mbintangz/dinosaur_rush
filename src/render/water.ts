@@ -48,6 +48,10 @@ export interface WaterOpts {
   deep?: THREE.ColorRepresentation;
   foam?: THREE.ColorRepresentation;
   sky?: THREE.ColorRepresentation;
+  /** Kuat highlight matahari, default 0.9 (lumpur/rawa 0.45). */
+  spec?: number;
+  /** Ukuran plane [lebar, dalam] (u): busa + dangkal dihitung dari jarak dunia ke tepi terdekat. */
+  size?: [number, number];
 }
 
 const VERT = /* glsl */ `
@@ -73,6 +77,8 @@ uniform vec3 uFoam;
 uniform vec3 uSky;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
+uniform float uSpec;
+uniform vec2 uSize;
 uniform float uTime;
 #if RIPPLES > 0
 uniform vec4 uRipples[RIPPLES];
@@ -81,7 +87,10 @@ varying vec3 vWorld;
 varying vec2 vUv;
 void main() {
   // uv.x = melintang strip: 0/1 = tepi (dangkal + busa), 0.5 = tengah (dalam).
-  float edge = 1.0 - min(vUv.x, 1.0 - vUv.x) * 2.0;
+  vec2 dEdge = min(vUv, 1.0 - vUv) * uSize;
+  float dmin = min(dEdge.x, dEdge.y);
+  float edge = 1.0 - smoothstep(0.0, 2.2, dmin);
+  float depthK = smoothstep(0.0, 3.5, dmin); // 0 tepi, 1 tengah
   vec2 p = vWorld.xz;
   vec4 n1 = texture2D(uNoise, p * 0.09 + vec2(uTime * 0.020, uTime * 0.013));
   vec4 n2 = texture2D(uNoise, p * 0.23 - vec2(uTime * 0.017, uTime * 0.031));
@@ -107,11 +116,11 @@ void main() {
 #endif
   vec3 view = normalize(cameraPosition - vWorld);
   float fres = pow(1.0 - clamp(dot(nrm, view), 0.0, 1.0), 4.0);
-  vec3 base = mix(uDeep, uShallow, smoothstep(0.25, 0.95, edge));
+  vec3 base = mix(uShallow, uDeep, depthK);
   base *= 0.75 + 0.25 * clamp(dot(nrm, uSunDir), 0.0, 1.0);
   vec3 col = mix(base, uSky, 0.15 + 0.55 * fres);
   float spec = pow(clamp(dot(reflect(-uSunDir, nrm), view), 0.0, 1.0), 120.0);
-  col += uSunColor * spec * 0.9;
+  col += uSunColor * spec * uSpec;
   col = mix(col, uFoam, foam * 0.85);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -146,6 +155,8 @@ export function createWaterMaterial(o: WaterOpts): WaterMaterial {
       uSky: { value: new THREE.Color(o.sky ?? 0x9fd4f0) },
       uSunDir: { value: new THREE.Vector3(0.4, 0.8, -0.45).normalize() },
       uSunColor: { value: new THREE.Color(0xfff2dc) },
+      uSpec: { value: o.spec ?? 0.9 },
+      uSize: { value: new THREE.Vector2(...(o.size ?? [80, 5])) },
       uTime: { value: 0 },
       uRipples: { value: Array.from({ length: Math.max(n, 1) }, () => new THREE.Vector4()) },
     },
