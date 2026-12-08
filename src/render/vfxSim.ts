@@ -168,8 +168,3 @@ export class ParticlePool {
     this.life.fill(0);
   }
 }
-
-/** Deteksi langkah dari fase lari (sin(t·14) ganti tanda = satu telapak napak). */
-export function stepCrossed(prevT: number, t: number, rate = 14): boolean {
-  return Math.sign(Math.sin(prevT * rate)) !== Math.sign(Math.sin(t * rate)) && t > prevT;
-}

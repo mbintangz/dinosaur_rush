@@ -19,7 +19,9 @@ import { TIERS, type Tier } from '../quality';
 import { blobTexture, buildFinish, makeDino, skinsFor } from '../scene';
 import { THEMES, type Theme, type ThemeId } from '../themes';
 import { createVfx } from '../vfx';
-import { groundAt, stepCrossed } from '../vfxSim';
+import { groundAt } from '../vfxSim';
+import { createGait, GAITS } from '../gait';
+import { applyGait, landingSquash } from './gaitRig';
 import { buildCorridor } from './corridor';
 import { createObstacleInstances } from './obstacleInstances';
 import { cameraPose, RIG, type Pose } from './cameraRig';
@@ -126,6 +128,11 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   let dustT = 0;
   let bridgeT = 0;
   let wasAirborne = false;
+  let gait = createGait(GAITS[dinoId]);
+  let lastHeading = 0;
+  /** Detik sejak mendarat (null = nggak lagi squash). */
+  let landT: number | null = null;
+  let contactN = 0;
   let aspect = 1;
 
   const resize = () => {
@@ -185,6 +192,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       dinoId = id;
       dino = makeDino(id);
       scene.add(dino.group);
+      if (!force) gait = createGait(GAITS[id]);
     },
     reset(s) {
       if (s.map !== map) {
@@ -196,6 +204,9 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       dinoY = 0;
       flashT = trauma = 0;
       bigHead = 0;
+      gait = createGait(GAITS[dinoId]);
+      lastHeading = s.player.heading;
+      landT = null;
       fx.clear();
       lighting.snap(s.wave);
       danger.snap(s.wave === 2 && !s.tutorial ? 1 : 0);
@@ -275,27 +286,46 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       dino.setHeadScale(1 + 1.2 * bigHead * bigHead * (3 - 2 * bigHead));
       if (dino.body) setWounds(dino.body, wounds, clock);
       const moving = s.status === 'running' && p.speed > 0.5;
+      const airborne = isAirborneFree(p);
       dino.animate(moving ? clock : 0, {
         ducking: isSlidingFree(p),
-        airborne: isAirborneFree(p),
+        airborne,
         flash: flashT > 0,
         blink: p.stumbleT !== null && flashT <= 0 && Math.floor(clock * 12) % 2 === 0,
         attack: atk ? atk.kind : 'none',
         attackT: atk ? atk.t : 0,
+        gait: dino.bones !== null,
       });
+      // gait prosedural sesudah pose serangan: kaki napak, ekor pegas, condong pas belok, pincang di nyawa 1
+      const turnRate = dt > 0 ? (p.heading - lastHeading) / dt : 0;
+      lastHeading = p.heading;
+      const g = gait.step(dt, { speed: s.status === 'running' ? p.speed : 0, turnRate, limp: p.hearts === 1 ? 1 : 0, airborne });
+      if (dino.bones) {
+        applyGait(dino.bones, g.pose, { attackOwnsHead: atk !== null });
+        if (landT !== null) landT += dt;
+        dino.bones.rig.scale.y *= landingSquash(landT);
+      }
 
       // VFX: langkah, mendarat, jejak dash, percikan strip
       const ground = groundAt(ref, theme.stripEvery, theme.strip);
-      const airborne = isAirborneFree(p);
       const dashing = atk && atk.def.speedFactor > 1;
       dustT -= dt;
       bridgeT -= dt;
       if (moving && dt > 0) {
-        if (wasAirborne && !airborne) fx.land(p.x, ground);
-        else if (dashing && !airborne && dustT <= 0) {
+        if (wasAirborne && !airborne) {
+          fx.land(p.x, ground);
+          landT = 0;
+          trauma = addTrauma(trauma, 0.1, reduceMotion);
+        } else if (dashing && !airborne && dustT <= 0) {
           fx.trail(p.x, dinoY, ground);
           dustT = 0.06;
-        } else if (!airborne && !dashing && stepCrossed(clock - dt, clock)) fx.footstep(p.x, ground);
+        } else if (!dashing)
+          // kontak kaki: high tiap kontak (berat = 2 puff), mid tiap 2 kontak, low nggak ada
+          for (const c of g.contacts) {
+            if (tier === 'low' || (tier === 'mid' && contactN++ % 2)) continue;
+            fx.footstep(p.x, ground);
+            if (tier === 'high' && c.strength >= 1.3) fx.footstep(p.x, ground);
+          }
         if (ground === 'bridge' && bridgeT <= 0) {
           fx.bridge(p.x);
           bridgeT = 0.12;

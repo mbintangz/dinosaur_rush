@@ -4,6 +4,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { surface, type SurfaceMaterial, type SurfaceOpts } from './materials';
+import type { GaitBones } from './free/gaitRig';
 
 export type AttackAnim = 'none' | 'ba' | 'sa';
 
@@ -15,6 +16,8 @@ export interface AnimOpts {
   attack: AttackAnim;
   /** Waktu sejak serangan mulai (detik). */
   attackT: number;
+  /** Mode bebas: kaki/bob/ekor diurus gait (applyGait sesudah animate), bukan langkah bawaan. */
+  gait?: boolean;
 }
 
 export interface DinoView {
@@ -24,10 +27,35 @@ export interface DinoView {
   readonly body: SurfaceMaterial | null;
   /** Skala bone kepala (T-Rex Kepala Raksasa). 1 = normal. */
   setHeadScale(s: number): void;
+  /** Bone buat gait prosedural (null = model lama tanpa nama bone). */
+  readonly bones: GaitBones | null;
 }
 
 /** Nama bone kepala (model kode + GLB). */
 export const HEAD = 'head';
+/** Nama bone gait (model kode + GLB). Kaki: leg0..leg3 urut indeks gait. */
+export const BONE = { rig: 'rig', tail: 'tail', leg: (i: number) => `leg${i}` } as const;
+
+/** Kaki builder urut [kiri-depan, kanan-depan, kiri-belakang, kanan-belakang] (model ngadep −z, kanan = +x); gait mulai dari kanan. */
+const gaitLegIndex = (k: number) => k ^ 1;
+
+function nameGaitBones(r: { rig: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[] }) {
+  r.rig.name = BONE.rig;
+  r.tail.name = BONE.tail;
+  r.legs.forEach((l, k) => (l.name = BONE.leg(gaitLegIndex(k))));
+}
+
+function gaitBonesOf(root: THREE.Object3D): GaitBones | null {
+  const rig = root.getObjectByName(BONE.rig);
+  const head = root.getObjectByName(HEAD);
+  const tail = root.getObjectByName(BONE.tail);
+  const legs: THREE.Object3D[] = [];
+  for (let i = 0; i < 4; i++) {
+    const l = root.getObjectByName(BONE.leg(i));
+    if (l) legs.push(l);
+  }
+  return rig && head && tail && legs.length >= 2 ? { rig, head, tail, legs } : null;
+}
 
 // ---------------------------------------------------------------------------
 // Palet & material (art bible v0.2, Byakuya). Warna di-bake ke vertex color biar
@@ -463,6 +491,8 @@ const FLASH = new THREE.Color(0.75, 0.1, 0.06);
 export function createDino(id: DinoId = 'bronto'): DinoView {
   const r = BUILD[id]();
   const { group, rig, head, legs, tail, jaw, ball, neckPivot } = r;
+  nameGaitBones(r);
+  const bones = gaitBonesOf(group);
   const { mats } = bake(group, id);
   const emissive = mats as SurfaceMaterial[];
   const headBase = head.position.clone();
@@ -472,19 +502,21 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
   return {
     group,
     body: mats[0] as SurfaceMaterial,
+    bones,
     setHeadScale: (k) => head.scale.setScalar(k),
     animate(t, o) {
       const stride = o.airborne ? 0.6 : Math.sin(t * 14) * 0.7;
       const quad = legs.length === 4;
-      legs.forEach((leg, i) => {
-        leg.rotation.x = o.airborne ? (i < 2 ? -0.6 : 0.6) : quad ? (i === 0 || i === 3 ? stride : -stride) : i === 0 ? stride : -stride;
-      });
+      if (!o.gait)
+        legs.forEach((leg, i) => {
+          leg.rotation.x = o.airborne ? (i < 2 ? -0.6 : 0.6) : quad ? (i === 0 || i === 3 ? stride : -stride) : i === 0 ? stride : -stride;
+        });
 
       // nunduk
       if (neckPivot) neckPivot.rotation.x += ((o.ducking ? 1.15 : 0) - neckPivot.rotation.x) * 0.3;
       duck += ((o.ducking ? 0.72 : 1) - duck) * 0.3;
       rig.scale.set(1, duck, 1);
-      rig.position.y = o.airborne || o.ducking ? 0 : Math.abs(Math.sin(t * 14)) * 0.06;
+      rig.position.y = o.gait || o.airborne || o.ducking ? 0 : Math.abs(Math.sin(t * 14)) * 0.06;
 
       // reset pose serangan (sembunyi = skala 0, karena mesh-nya skinned)
       rig.rotation.set(0, 0, 0);
@@ -496,6 +528,7 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
         legs.forEach((l) => l.scale.setScalar(1));
       }
       tail.rotation.y = Math.sin(t * 7) * 0.25;
+      tail.rotation.x = 0;
 
       const a = o.attackT;
       if (o.attack === 'ba') {
@@ -597,6 +630,9 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
   let lastT = 0;
   const head = model.getObjectByName(HEAD) ?? null;
   let headScale = 1;
+  const bones = gaitBonesOf(model);
+  // pose diam bone gait: dibalikin tiap frame sebelum mixer, biar gait (aditif) nggak numpuk
+  const rest = bones ? [bones.rig, bones.head, bones.tail, ...bones.legs].map((b) => ({ b, p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() })) : [];
   const play = (name: string) => {
     if (name === current) return;
     const next = actions.get(name);
@@ -609,6 +645,7 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
   return {
     group,
     body: mats.find((m) => m.name === DINO_MAT.body) ?? mats[0] ?? null,
+    bones,
     setHeadScale(k) {
       headScale = k;
       head?.scale.setScalar(k);
@@ -616,7 +653,14 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
     animate(t, o) {
       const dt = Math.max(0, Math.min(0.1, t - lastT));
       lastT = t;
-      play(o.attack === 'sa' ? 'sa' : o.attack === 'ba' ? 'ba' : o.airborne ? 'jump' : o.ducking ? 'duck' : t === 0 ? 'idle' : 'run');
+      // mode bebas: langkah dari gait, klip lari nggak dipakai
+      play(o.attack === 'sa' ? 'sa' : o.attack === 'ba' ? 'ba' : o.airborne ? 'jump' : o.ducking ? 'duck' : t === 0 || o.gait ? 'idle' : 'run');
+      if (o.gait)
+        for (const r of rest) {
+          r.b.position.copy(r.p);
+          r.b.quaternion.copy(r.q);
+          if (r.b !== head) r.b.scale.copy(r.s);
+        }
       mixer.update(dt);
       // klip bisa nimpa skala bone: pasang lagi sesudah mixer
       head?.scale.setScalar(headScale);
