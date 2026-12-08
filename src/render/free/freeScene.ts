@@ -5,7 +5,7 @@ import { FREE } from '../../logic/free/config';
 import type { FreeGame } from '../../logic/free/freeGame';
 import { freeHeight, isAirborneFree, isSlidingFree } from '../../logic/free/mover';
 import { addTrauma, HIT_FEEL } from '../../logic/free/hitStop';
-import { activeAttack } from '../../logic/player';
+import { activeAttack } from '../../logic/common';
 import { getAsset } from '../assets';
 import { EGG_FILE } from '../assetContract';
 import { createAmbient } from '../ambient';

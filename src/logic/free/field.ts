@@ -1,5 +1,5 @@
 import { createRng } from '../rng';
-import { DEFAULT_KIND_WEIGHTS, pickKind, type ObstacleKind, type TrackOptions } from '../track';
+import { DEFAULT_KIND_WEIGHTS, pickKind, type ObstacleKind, type TrackOptions } from '../kinds';
 import { WAVE_INDICES, waveBounds } from '../waves';
 import type { FreeObstacle } from './collide';
 import { FREE, FREE_SIZE, FREE_WAVES } from './config';

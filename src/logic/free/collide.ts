@@ -1,4 +1,4 @@
-import type { ObstacleKind } from '../track';
+import type { ObstacleKind } from '../kinds';
 import type { WaveIndex } from '../waves';
 
 export interface FreeObstacle {

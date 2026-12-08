@@ -20,7 +20,7 @@ export interface Danger {
   setTint(on: boolean): void;
 }
 
-/** Area muncul meteor di koordinat `parent`: x = ±x, y = y0..y0+dy, z = z0..z0−dz. Default = langit jauh mode lane. */
+/** Area muncul meteor di koordinat `parent`: x = ±x, y = y0..y0+dy, z = z0..z0−dz. */
 export interface MeteorSpawn {
   x: number;
   y0: number;
@@ -28,10 +28,9 @@ export interface MeteorSpawn {
   z0: number;
   dz: number;
 }
-const LANE_SPAWN: MeteorSpawn = { x: 40, y0: 22, dy: 10, z0: -55, dz: 15 };
 
 /** Langit & kabut jadi oranye-merah + meteor lewat di langit (dekor, di-pool). */
-export function createDanger(parent: THREE.Object3D, renderer: THREE.WebGLRenderer, fog: THREE.Fog, spawn: MeteorSpawn = LANE_SPAWN): Danger {
+export function createDanger(parent: THREE.Object3D, renderer: THREE.WebGLRenderer, fog: THREE.Fog, spawn: MeteorSpawn): Danger {
   let level = 0;
   let target = 0;
   const sky = new THREE.Color();

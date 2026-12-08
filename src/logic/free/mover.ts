@@ -1,6 +1,6 @@
 import { CONFIG } from '../config';
 import { DINOS, type DinoId } from '../dinos';
-import { activeAttack, applyAttackCommand } from '../player';
+import { activeAttack, applyAttackCommand } from '../common';
 import { FREE } from './config';
 import type { RallyMap } from './map';
 
@@ -87,7 +87,7 @@ export function steer(p: FreePlayer, inp: SteerInput, map: RallyMap, waveFactor:
   };
 }
 
-/** Lompat (tanpa double jump), sliding (batalin lompat), BA/SA sama kayak mode lane. Nggak nyentuh coast. */
+/** Lompat (tanpa double jump), sliding (batalin lompat), BA/SA lewat applyAttackCommand. Nggak nyentuh coast. */
 export function applyFreeAction(p: FreePlayer, a: FreeAction): { player: FreePlayer; denied: boolean } {
   switch (a) {
     case 'jump':

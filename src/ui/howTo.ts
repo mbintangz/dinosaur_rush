@@ -7,21 +7,21 @@ export interface HowToCard {
   readonly text: string;
 }
 
-/** Kartu "Cara main" (murni). dino = null → BA/SA umum + semua dino disebut. Bahasa anak 5+: pendek, ikon dulu. */
+/** Kartu "Cara main" (murni). dino = null → BA/SA umum + semua dino disebut. Pendek, ikon dulu. */
 export function howToCards(dino: DinoId | null): HowToCard[] {
   const d = dino ? DINOS[dino] : null;
   const all = DINO_IDS.map((id) => DINOS[id].name).join(', ');
   return [
-    { icon: '👈👉', title: 'Geser kiri / kanan', text: 'Pindah lajur. Hindari rintangan!' },
-    { icon: '👆', title: 'Geser ke atas', text: 'Lompat lewatin batu & batang.' },
-    { icon: '👇', title: 'Geser ke bawah', text: 'Nunduk lewat bawah dahan.' },
+    { icon: '👈👉', title: 'Tahan + geser jempol', text: 'Dino lari & belok. Lepas jempol = dino berhenti.' },
+    { icon: '👆', title: 'Flick ke atas', text: 'Lompat lewatin batang.' },
+    { icon: '👇', title: 'Flick ke bawah', text: 'Sliding lewat bawah dahan.' },
     d
-      ? { icon: '👊', title: `Tap = ${d.baName}`, text: `Jurus dasar ${d.name}. Bisa pecahin batu.` }
-      : { icon: '👊', title: 'Tap = jurus dasar', text: `Tiap dino beda jurus (${all}).` },
+      ? { icon: '👊', title: `BA = ${d.baName}`, text: `Jurus dasar ${d.name}. Bisa pecahin batu.` }
+      : { icon: '👊', title: 'BA = jurus dasar', text: `Tiap dino beda jurus (${all}).` },
     d
-      ? { icon: '✋', title: `Tahan = ${d.saName}`, text: 'Jurus spesial. Isi meter dulu sampai penuh.' }
-      : { icon: '✋', title: 'Tahan = jurus spesial', text: 'Isi meter dulu sampai penuh, terus tahan layar.' },
-    { icon: '🥚🪨', title: 'Telur & batu', text: 'Kumpulin telur, pecahin batu buat misi & bintang ⭐.' },
+      ? { icon: '💥', title: `SA = ${d.saName}`, text: 'Jurus spesial. Isi meter dulu sampai penuh.' }
+      : { icon: '💥', title: 'SA = jurus spesial', text: 'Isi meter dulu sampai penuh, terus pencet SA.' },
+    { icon: '🥚🪨', title: 'Telur & batu', text: 'Ambil 5 telur satu set = x2. Pecahin batu buat misi ⭐.' },
   ];
 }
 

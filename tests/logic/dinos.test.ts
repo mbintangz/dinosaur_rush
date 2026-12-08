@@ -1,6 +1,16 @@
 import { expect, test } from 'vitest';
 import { DINOS } from '../../src/logic/dinos';
-import { activeAttack, applyAttackCommand, createPlayer, updatePlayer } from '../../src/logic/player';
+import { activeAttack, applyAttackCommand } from '../../src/logic/common';
+import { createMap } from '../../src/logic/free/map';
+import { createFreePlayer as createPlayer, steer, type FreePlayer } from '../../src/logic/free/mover';
+
+const MAP = createMap(1, 900);
+/** Maju waktu (pemain diam), dipecah per 1/60 dtk. */
+const updatePlayer = (p: FreePlayer, dt: number): FreePlayer => {
+  const n = Math.max(1, Math.round(dt * 60));
+  for (let i = 0; i < n; i++) p = steer(p, { active: false, ax: 0 }, MAP, 1, dt / n);
+  return p;
+};
 
 test('ba starts attack and cooldown; spam ignored until cooldown over', () => {
   let p = createPlayer('trex');

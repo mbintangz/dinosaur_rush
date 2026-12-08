@@ -13,7 +13,7 @@ test('game kebuka di HP, bisa mulai lari tanpa error', async ({ page }) => {
 
   await page.goto('/?seed=42&len=100');
 
-  // Sejak Sprint 4: pilih stage -> pilih dino -> Gas!
+  // Mode bebas (default sejak S13): pilih stage -> pilih dino -> Gas!
   const select = page.locator('#select');
   await expect(select).toBeVisible();
   await expect(select).toContainText('Dinosaur Rush');
@@ -38,6 +38,22 @@ test('game kebuka di HP, bisa mulai lari tanpa error', async ({ page }) => {
 test('tutorial bisa dimulai dan prompt pertama muncul', async ({ page }) => {
   await page.goto('/');
   await page.locator('#select .card.stage[data-id=tutorial]').click();
-  await expect(page.locator('#tprompt')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('#tprompt')).toContainText('kiri atau kanan');
+  await expect(page.locator('#select')).toBeHidden();
+  await page.waitForTimeout(2600);
+  await page.keyboard.down('ArrowUp');
+  await expect(page.locator('#tprompt')).toContainText('belok', { timeout: 15_000 });
+  await page.keyboard.up('ArrowUp');
+});
+
+test('link lama ?mode=lane&stage=tutorial tetap kebuka di mode bebas', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?mode=lane&stage=tutorial');
+  await expect(page.locator('#select')).toBeHidden();
+  await expect(page.locator('#btn-ba')).toBeVisible();
+  await page.waitForTimeout(2600);
+  await page.keyboard.down('ArrowUp');
+  await expect(page.locator('#tprompt')).toContainText('belok', { timeout: 15_000 });
+  await page.keyboard.up('ArrowUp');
+  expect(errors, errors.join('\n')).toEqual([]);
 });

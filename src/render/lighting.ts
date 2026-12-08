@@ -5,7 +5,7 @@ import { moodAt, stepLevel, WAVES, type Mood } from './mood';
 import type { Theme } from './themes';
 
 /**
- * Lampu + langit + fog + mood per wave (art bible bagian 12), dipakai bareng scene lane & scene mode bebas.
+ * Lampu + langit + fog + mood per wave (art bible bagian 12), dipakai scene mode bebas.
  * look real/lite = tone mapping netral + langit gradient; toon = gaya lama.
  */
 export function createLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene, initial: Theme) {

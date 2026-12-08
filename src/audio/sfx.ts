@@ -3,7 +3,6 @@
 export type SfxId =
   | 'jump'
   | 'duck'
-  | 'lane'
   | 'ba_dash'
   | 'ba_headbutt'
   | 'sa_roll'
@@ -19,7 +18,7 @@ export type SfxId =
   | 'button';
 
 export const SFX_IDS: readonly SfxId[] = [
-  'jump', 'duck', 'lane', 'ba_dash', 'ba_headbutt', 'sa_roll', 'sa_bite', 'sa_spin',
+  'jump', 'duck', 'ba_dash', 'ba_headbutt', 'sa_roll', 'sa_bite', 'sa_spin',
   'break', 'egg', 'hit', 'caught', 'wave_start', 'star', 'countdown_tick', 'button',
 ];
 
@@ -62,7 +61,6 @@ function hiss(k: SynthKit, t: number, filter: BiquadFilterType, freq: number, du
 export const SFX: Record<SfxId, (k: SynthKit, t: number) => void> = {
   jump: (k, t) => tone(k, t, 'square', 260, 620, 0.18, 0.25),
   duck: (k, t) => tone(k, t, 'square', 420, 160, 0.14, 0.2),
-  lane: (k, t) => hiss(k, t, 'bandpass', 1800, 0.08, 0.25),
   ba_dash: (k, t) => {
     hiss(k, t, 'lowpass', 900, 0.25, 0.45);
     tone(k, t, 'sawtooth', 120, 220, 0.2, 0.12);

@@ -1,5 +1,5 @@
 /**
- * Mode bebas 360 (S12–S13, ?mode=free). Alur: pilih stage → pilih dino → 3-2-1 → lari.
+ * Mode bebas 360 (S12–S13, mode default sejak S13 T5). Alur: pilih stage → pilih dino → 3-2-1 → lari.
  * S13: tutorial bebas, misi + bintang ke dr.save.v1, setting gerak minim + kidal, hit-stop, danger wave 3.
  */
 import { createAudio } from './audio/engine';
@@ -23,7 +23,7 @@ import {
 import { createHitStop, HIT_FEEL } from './logic/free/hitStop';
 import { createFreeTutorial, FREE_TUTORIAL_STEPS, type TutorialStepId } from './logic/free/tutorial';
 import { evaluateRun, MISSIONS, missionProgress } from './logic/missions';
-import { countdownValue } from './logic/game';
+import { countdownValue } from './logic/common';
 import { applyResult, isDinoUnlocked, loadSave, saveIsNewer, UNLOCKS, writeSave, type KV, type SaveV1 } from './logic/progress';
 import { isStageId, STAGES, type StageId } from './logic/stages';
 import { loadAssets } from './render/assets';
@@ -35,6 +35,7 @@ import { dinoPortraits } from './render/preview';
 import { createFpsSampler, nextTier, type Tier } from './render/quality';
 import type { ThemeId } from './render/themes';
 import { createHud } from './ui/hud';
+import { nextQuality, QUALITY_LABEL, showHowTo } from './ui/howTo';
 import { createResults } from './ui/results';
 import { createSelect } from './ui/select';
 import { createStageSelect } from './ui/stageSelect';
@@ -114,7 +115,7 @@ window.addEventListener('keydown', unlockAudio, { capture: true });
 audio.playMusic('menu');
 
 const q = save.settings.quality;
-// Renderer software (CI/emulator): langsung tier low, kamera tinggi mode bebas render jauh lebih banyak dari mode lane.
+// Renderer software (CI/emulator): langsung tier low, kamera tinggi mode bebas render banyak.
 let tier: Tier = q === 'auto' ? (software ? 'low' : (save.settings.tier ?? 'high')) : q;
 view.setTier(tier);
 const fpsSampler = createFpsSampler(3);
@@ -164,7 +165,32 @@ function settingsToggles(): HTMLElement {
     mk('reduceMotion', '🫨 Gerak minim: on', '🫨 Gerak minim: off', (v) => view.setReduceMotion(v)),
     mk('leftHanded', '🫲 Kidal: on', '🫲 Kidal: off', (v) => input.setLeftHanded(v)),
   );
+  // Grafis Auto → Tinggi → Rendah, langsung kepake & diingat
+  const gfx = document.createElement('button');
+  gfx.type = 'button';
+  gfx.className = 'toggle';
+  const paintGfx = () => (gfx.textContent = `🎨 Grafis: ${QUALITY_LABEL[save.settings.quality]}`);
+  gfx.addEventListener('click', () => {
+    applyQuality(nextQuality(save.settings.quality));
+    paintGfx();
+  });
+  paintGfx();
+  const how = document.createElement('button');
+  how.type = 'button';
+  how.className = 'toggle howto-btn';
+  how.textContent = '❓ Cara main';
+  how.addEventListener('click', () => showHowTo(started ? dino : null, () => how.focus()));
+  row.append(gfx, how);
   return row;
+}
+
+/** Ganti setelan grafis: 'auto' balik ngukur FPS dari tier tersimpan, selain itu tier dipaksa. */
+function applyQuality(qs: SaveV1['settings']['quality']) {
+  saveSettings({ quality: qs });
+  tier = qs === 'auto' ? (software ? 'low' : (save.settings.tier ?? 'high')) : qs;
+  view.setTier(tier);
+  fpsSampler.reset();
+  sampling = qs === 'auto' && started && tier !== 'low';
 }
 
 const vibrate = (p: number | number[]) => {
@@ -395,6 +421,7 @@ window.addEventListener('blur', pause);
 window.addEventListener('pagehide', pause);
 window.addEventListener('keydown', (e) => {
   if (e.repeat || (e.key !== 'p' && e.key !== 'P' && e.key !== 'Escape')) return;
+  if (document.getElementById('howto')) return; // layar Cara main lagi kebuka (tutup lewat tombolnya)
   if (state.status === 'paused' && started) resume();
   else pause();
 });
@@ -417,6 +444,8 @@ function frame(now: number) {
       if (next !== tier) {
         tier = next;
         view.setTier(tier);
+        // diingat (cuma turun), kecuali renderer software (CI/emulator)
+        if (!software) saveSettings({ tier });
       }
     }
   }
