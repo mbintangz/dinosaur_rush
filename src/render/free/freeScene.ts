@@ -17,11 +17,15 @@ import { createLighting } from '../lighting';
 import { addWound, clearWounds, setSurfaceOffset, setWounds, surface } from '../materials';
 import { TIERS, type Tier } from '../quality';
 import { blobTexture, buildFinish, makeDino, skinsFor } from '../scene';
+import { setBandaged } from '../dino';
 import { THEMES, type Theme, type ThemeId } from '../themes';
 import { createVfx } from '../vfx';
-import { groundAt, stepCrossed } from '../vfxSim';
+import { groundAt } from '../vfxSim';
+import { createGait, GAITS } from '../gait';
+import { applyGait, landingSquash } from './gaitRig';
 import { buildCorridor } from './corridor';
 import { createObstacleInstances } from './obstacleInstances';
+import { createDebris } from './debris';
 import { cameraPose, RIG, type Pose } from './cameraRig';
 
 /** Titik lecet per dino: punggung atas (kamera di atas), object-space badan. z = titik tengah sepanjang punggung. */
@@ -33,6 +37,7 @@ const WOUND_AT: Record<DinoId, { x: number; y: number; z: number }> = {
 /** Geser z luka ke-i sepanjang punggung (biar nggak numpuk). */
 const WOUND_DZ = [0, 0.45, -0.35, 0.8];
 const WOUND_R = 0.6;
+const BREAK_TRAUMA = 0.2;
 
 /** Kamera tinggi → tanah di belakang dino masih kelihatan sampai ±20 u. */
 const BEHIND = 24;
@@ -52,7 +57,8 @@ export interface FreeSceneView {
   hit(s: FreeGame, obstacleId?: number): void;
   /** reduceMotion: trauma ×0.4 (maks 0.6). */
   setReduceMotion(on: boolean): void;
-  breakAt(x: number, z: number, playerZ: number): void;
+  /** Rintangan pecah: bongkahan + 4 puff debu + trauma 0.2. */
+  breakAt(s: FreeGame, obstacleId: number): void;
   eggAt(x: number, z: number, playerZ: number): void;
   setTier(t: Tier): void;
   assetsReady(): void;
@@ -100,6 +106,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
 
   let obstacles = createObstacleInstances(scene, skinsFor(theme), BEHIND, AHEAD);
   const fx = createVfx(scene, theme);
+  const debris = createDebris(scene, tier, theme.id);
   const eggView = createEggView(scene, BEHIND);
   lighting.apply();
   const ambient = createAmbient(scene);
@@ -126,6 +133,11 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   let dustT = 0;
   let bridgeT = 0;
   let wasAirborne = false;
+  let gait = createGait(GAITS[dinoId]);
+  let lastHeading = 0;
+  /** Detik sejak mendarat (null = nggak lagi squash). */
+  let landT: number | null = null;
+  let contactN = 0;
   let aspect = 1;
 
   const resize = () => {
@@ -159,6 +171,8 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       flashT = HIT_FEEL.flash;
       trauma = addTrauma(trauma, HIT_FEEL.trauma, reduceMotion);
       fx.burst(p.x, 0.3, 0, HIT_FEEL.particles);
+      // perban muncul: puff kecil
+      if (p.hearts === 1) fx.land(p.x, 'ground');
       // luka di punggung atas, sisi yang kena (koordinat lokal badan, model ngadep −z) biar keliatan dari kamera atas
       const o = s.obstacles.find((q) => q.id === obstacleId);
       const side = o ? (o.x - p.x) * Math.cos(p.heading) - (o.z - p.z) * Math.sin(p.heading) : 0;
@@ -172,9 +186,18 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
     setReduceMotion(on) {
       reduceMotion = on;
     },
-    breakAt(x, z, playerZ) {
-      fx.burst(x, 0, -(z - playerZ));
-      trauma = addTrauma(trauma, 0.12, reduceMotion);
+    breakAt(s, obstacleId) {
+      const p = s.player;
+      const o = s.obstacles.find((q) => q.id === obstacleId);
+      if (!o) return;
+      fx.burst(o.x, 0, -(o.z - p.z), 0, 4);
+      trauma = addTrauma(trauma, BREAK_TRAUMA, reduceMotion);
+      // lempar searah dino → rintangan (SA putar Stego nyebar ke segala arah), fallback arah hadap
+      const dx = o.x - p.x;
+      const dz = o.z - p.z;
+      const far = Math.hypot(dx, dz) > 0.3;
+      const dir = far ? { x: dx, y: 0, z: dz } : { x: Math.sin(p.heading), y: 0, z: Math.cos(p.heading) };
+      debris.spawn(o.kind, o.x, o.z, dir, obstacleId * 7919);
     },
     eggAt(x, z, playerZ) {
       fx.egg(x, 0.6, -(z - playerZ));
@@ -185,6 +208,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       dinoId = id;
       dino = makeDino(id);
       scene.add(dino.group);
+      if (!force) gait = createGait(GAITS[id]);
     },
     reset(s) {
       if (s.map !== map) {
@@ -196,12 +220,17 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       dinoY = 0;
       flashT = trauma = 0;
       bigHead = 0;
+      gait = createGait(GAITS[dinoId]);
+      lastHeading = s.player.heading;
+      landT = null;
       fx.clear();
+      debris.clear();
       lighting.snap(s.wave);
       danger.snap(s.wave === 2 && !s.tutorial ? 1 : 0);
       // luka ikut nyawa sekarang (retry / stage baru = bersih)
       wounds = clearWounds();
       if (dino.body) setWounds(dino.body, wounds, clock);
+      setBandaged(dino, false, 1);
     },
     setTheme(id, force = false) {
       if (id === theme.id && !force) return;
@@ -215,6 +244,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       lighting.apply();
       ambient.setTheme(theme.id);
       fx.setTheme(theme);
+      debris.setTheme(theme.id);
       danger.setBase(theme.sky, theme.fog);
       rebuildCorridor();
     },
@@ -227,6 +257,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       ambient.setDensity(DENSITY[t]);
       danger.setMaxMeteors(spec.meteors);
       fx.setLimit(spec.vfx);
+      debris.setTier(t);
       if (spec.decor !== prev) {
         decor.dispose();
         decor = createDecor(scene, theme, spec.decor, decorOpts);
@@ -275,27 +306,48 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       dino.setHeadScale(1 + 1.2 * bigHead * bigHead * (3 - 2 * bigHead));
       if (dino.body) setWounds(dino.body, wounds, clock);
       const moving = s.status === 'running' && p.speed > 0.5;
+      const airborne = isAirborneFree(p);
       dino.animate(moving ? clock : 0, {
         ducking: isSlidingFree(p),
-        airborne: isAirborneFree(p),
+        airborne,
         flash: flashT > 0,
         blink: p.stumbleT !== null && flashT <= 0 && Math.floor(clock * 12) % 2 === 0,
         attack: atk ? atk.kind : 'none',
         attackT: atk ? atk.t : 0,
+        gait: dino.bones !== null,
       });
+      // gait prosedural sesudah pose serangan: kaki napak, ekor pegas, condong pas belok, pincang di nyawa 1
+      const turnRate = dt > 0 ? (p.heading - lastHeading) / dt : 0;
+      lastHeading = p.heading;
+      const g = gait.step(dt, { speed: s.status === 'running' ? p.speed : 0, turnRate, limp: p.hearts === 1 ? 1 : 0, airborne });
+      if (dino.bones) {
+        applyGait(dino.bones, g.pose, { attackOwnsHead: atk !== null });
+        if (landT !== null) landT += dt;
+        dino.bones.rig.scale.y *= landingSquash(landT);
+      }
+      // perban + pincang di nyawa 1 (pincang diurus gait lewat limp)
+      setBandaged(dino, p.hearts === 1, dt);
 
       // VFX: langkah, mendarat, jejak dash, percikan strip
       const ground = groundAt(ref, theme.stripEvery, theme.strip);
-      const airborne = isAirborneFree(p);
       const dashing = atk && atk.def.speedFactor > 1;
       dustT -= dt;
       bridgeT -= dt;
       if (moving && dt > 0) {
-        if (wasAirborne && !airborne) fx.land(p.x, ground);
-        else if (dashing && !airborne && dustT <= 0) {
+        if (wasAirborne && !airborne) {
+          fx.land(p.x, ground);
+          landT = 0;
+          trauma = addTrauma(trauma, 0.1, reduceMotion);
+        } else if (dashing && !airborne && dustT <= 0) {
           fx.trail(p.x, dinoY, ground);
           dustT = 0.06;
-        } else if (!airborne && !dashing && stepCrossed(clock - dt, clock)) fx.footstep(p.x, ground);
+        } else if (!dashing)
+          // kontak kaki: high tiap kontak (berat = 2 puff), mid tiap 2 kontak, low nggak ada
+          for (const c of g.contacts) {
+            if (tier === 'low' || (tier === 'mid' && contactN++ % 2)) continue;
+            fx.footstep(p.x, ground);
+            if (tier === 'high' && c.strength >= 1.3) fx.footstep(p.x, ground);
+          }
         if (ground === 'bridge' && bridgeT <= 0) {
           fx.bridge(p.x);
           bridgeT = 0.12;
@@ -305,6 +357,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       const worldSpeed = dt > 0 ? (ref - lastRef) / dt : 0;
       lastRef = ref;
       fx.update(dt, worldSpeed);
+      debris.update(dt, ref);
       lighting.step(s.wave, dt);
       danger.setLevel(s.wave === 2 && !s.tutorial ? 1 : 0);
       danger.update(dt);

@@ -4,6 +4,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { surface, type SurfaceMaterial, type SurfaceOpts } from './materials';
+import type { GaitBones } from './free/gaitRig';
 
 export type AttackAnim = 'none' | 'ba' | 'sa';
 
@@ -15,6 +16,8 @@ export interface AnimOpts {
   attack: AttackAnim;
   /** Waktu sejak serangan mulai (detik). */
   attackT: number;
+  /** Mode bebas: kaki/bob/ekor diurus gait (applyGait sesudah animate), bukan langkah bawaan. */
+  gait?: boolean;
 }
 
 export interface DinoView {
@@ -24,10 +27,35 @@ export interface DinoView {
   readonly body: SurfaceMaterial | null;
   /** Skala bone kepala (T-Rex Kepala Raksasa). 1 = normal. */
   setHeadScale(s: number): void;
+  /** Bone buat gait prosedural (null = model lama tanpa nama bone). */
+  readonly bones: GaitBones | null;
 }
 
 /** Nama bone kepala (model kode + GLB). */
 export const HEAD = 'head';
+/** Nama bone gait (model kode + GLB). Kaki: leg0..leg3 urut indeks gait. */
+export const BONE = { rig: 'rig', tail: 'tail', leg: (i: number) => `leg${i}` } as const;
+
+/** Kaki builder urut [kiri-depan, kanan-depan, kiri-belakang, kanan-belakang] (model ngadep −z, kanan = +x); gait mulai dari kanan. */
+const gaitLegIndex = (k: number) => k ^ 1;
+
+function nameGaitBones(r: { rig: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[] }) {
+  r.rig.name = BONE.rig;
+  r.tail.name = BONE.tail;
+  r.legs.forEach((l, k) => (l.name = BONE.leg(gaitLegIndex(k))));
+}
+
+function gaitBonesOf(root: THREE.Object3D): GaitBones | null {
+  const rig = root.getObjectByName(BONE.rig);
+  const head = root.getObjectByName(HEAD);
+  const tail = root.getObjectByName(BONE.tail);
+  const legs: THREE.Object3D[] = [];
+  for (let i = 0; i < 4; i++) {
+    const l = root.getObjectByName(BONE.leg(i));
+    if (l) legs.push(l);
+  }
+  return rig && head && tail && legs.length >= 2 ? { rig, head, tail, legs } : null;
+}
 
 // ---------------------------------------------------------------------------
 // Palet & material (art bible v0.2, Byakuya). Warna di-bake ke vertex color biar
@@ -51,12 +79,13 @@ export const PALETTE: Record<DinoId, Palette> = {
   stego: { back: 0x2f5f80, body: 0x4e8fb8, belly: 0xcfe3e8, accent: 0xe8a33c, accentTip: 0xf6d36b, stripes: false },
 };
 
-const FIXED = { claw: 0xeadcc0, dark: 0x1e1814, mouth: 0x6e2a26, sclera: 0xf7f3ea, iris: 0x2b1c12, glint: 0xffffff } as const;
+const FIXED = { bandage: 0xe8dcc0, claw: 0xeadcc0, dark: 0x1e1814, mouth: 0x6e2a26, sclera: 0xf7f3ea, iris: 0x2b1c12, glint: 0xffffff } as const;
 
-type Tint = 'skin' | 'limb' | 'belly' | 'accent' | 'claw' | 'dark' | 'mouth' | 'sclera' | 'iris' | 'glint';
+type Tint = 'skin' | 'limb' | 'belly' | 'accent' | 'bandage' | 'claw' | 'dark' | 'mouth' | 'sclera' | 'iris' | 'glint';
 type Bucket = 'body' | 'eye' | 'glint';
 const BUCKET: Record<Tint, Bucket> = {
   skin: 'body',
+  bandage: 'body',
   limb: 'body',
   belly: 'body',
   accent: 'body',
@@ -228,12 +257,105 @@ function onEllipsoid(c: V3, radii: V3, d: V3): { pos: V3; rot: V3 } {
 }
 
 // ---------------------------------------------------------------------------
+// Perban (art book v0.3 §9): lilitan di kaki sakit + pangkal ekor, plester di dahi & punggung.
+// Dipasang di bone 'bandage*' (anak dari bone yang dibalut) lalu di-bake ke body yang sama: 0 draw call baru.
+// ---------------------------------------------------------------------------
+
+/** Prefix nama bone perban; semua di-skala bareng (0 = sembunyi). */
+export const BANDAGE = 'bandage';
+const RING_TUBE = 0.07;
+/** Pita ~0.18u: tabung 0.07 dipipihin melebar di sumbu lilitan. */
+const RING_WIDE = 1.3;
+
+/** Vertex mesh anak langsung sebuah bone (koordinat lokal bone), opsional cuma tint tertentu. */
+function boneVerts(b: THREE.Object3D, tints?: readonly Tint[]): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (const c of b.children) {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh || !m.userData.tint || (tints && !tints.includes(m.userData.tint))) continue;
+    m.updateMatrix();
+    const pos = m.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrix));
+  }
+  return out;
+}
+
+/** Lilitan pas di irisan badan sepanjang sumbu (y kaki, z ekor) di koordinat `at`. */
+function wrap(owner: THREE.Object3D, axis: 'y' | 'z', ats: readonly number[], name: string): THREE.Bone {
+  const verts = boneVerts(owner);
+  const other = axis === 'y' ? (['x', 'z'] as const) : (['x', 'y'] as const);
+  const slices = ats.map((at) => {
+    const sl = verts.filter((v) => Math.abs(v[axis] - at) < 0.06);
+    const c = new THREE.Vector3();
+    sl.forEach((v) => c.add(v));
+    c.divideScalar(Math.max(1, sl.length));
+    c[axis] = at;
+    const r = sl.reduce((m, v) => Math.max(m, Math.hypot(v[other[0]] - c[other[0]], v[other[1]] - c[other[1]])), 0.1);
+    return { c, r: r * 1.02 + RING_TUBE * 0.5 };
+  });
+  const b = bone(owner, slices[0].c.x, slices[0].c.y, slices[0].c.z);
+  b.name = name;
+  for (const { c, r } of slices) {
+    const rot: V3 = axis === 'y' ? [Math.PI / 2, 0, 0] : [0, 0, 0];
+    part(b, new THREE.TorusGeometry(r, RING_TUBE, 3, 8), 'bandage', [c.x - slices[0].c.x, c.y - slices[0].c.y, c.z - slices[0].c.z], rot, [1, 1, RING_WIDE], 0.95);
+  }
+  return b;
+}
+
+/** Plester silang di titik tertinggi permukaan (opsional digeser ke samping). */
+function plaster(owner: THREE.Object3D, name: string, side = 0, size = 1): THREE.Bone {
+  const verts = boneVerts(owner, ['skin']);
+  const zc = verts.reduce((a, v) => a + v.z, 0) / Math.max(1, verts.length);
+  const near = side ? verts.filter((v) => Math.abs(v.x - side) < 0.08 && Math.abs(v.z - zc) < 0.25) : verts;
+  const top = (near.length ? near : verts).reduce((t, v) => (v.y > t.y ? v : t), new THREE.Vector3(0, -Infinity, 0));
+  const b = bone(owner, top.x, top.y + 0.01, top.z);
+  b.name = name;
+  for (const a of [0.6, -0.6]) part(b, new THREE.BoxGeometry(0.24 * size, 0.025, 0.07 * size), 'bandage', [0, 0, 0], [0, a, 0]);
+  return b;
+}
+
+/** Muncul / hilang perban dalam 0.2 dtk (bone scale 0 ↔ 1). Return skala sekarang. */
+export const BANDAGE_SECS = 0.2;
+const bandageState = new WeakMap<THREE.Object3D, { bones: THREE.Object3D[]; k: number }>();
+export function setBandaged(view: Pick<DinoView, 'group'>, on: boolean, dt: number): number {
+  let st = bandageState.get(view.group);
+  if (!st) {
+    const bones: THREE.Object3D[] = [];
+    view.group.traverse((o) => {
+      if (o.name.startsWith(BANDAGE)) bones.push(o);
+    });
+    bandageState.set(view.group, (st = { bones, k: 0 }));
+  }
+  st.k = Math.min(1, Math.max(0, st.k + ((on ? 1 : -1) * dt) / BANDAGE_SECS));
+  for (const b of st.bones) b.scale.setScalar(st.k);
+  return st.k;
+}
+
+function addBandages(r: Rig): THREE.Bone[] {
+  // kaki sakit = indeks gait HURT_LEG (0 = kanan / kanan-depan) → builder k = 0 ^ 1
+  const leg = r.legs[gaitLegIndex(0)];
+  const h = leg.position.y - 0.05;
+  // paha/bahu atas (kebaca dari kamera atas) + bawah; tiap pita 2 lilitan (garis tengah lebih gelap waktu bake)
+  const legB = wrap(leg, 'y', [-0.15 * h, -0.55 * h], `${BANDAGE}Leg`);
+  const tail = wrap(r.tail, 'z', [0.3], `${BANDAGE}Tail`);
+  const head = plaster(r.head, `${BANDAGE}Head`);
+  const back = plaster(r.rig, BANDAGE, 0.25, 1.5);
+  return [legB, tail, head, back];
+}
+
+// ---------------------------------------------------------------------------
 // Bake: semua bagian -> 3 SkinnedMesh (vertex color: countershade + AO).
 // ---------------------------------------------------------------------------
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
+};
+
+/** 0..1 acak deterministik dari posisi. */
+const hash3 = (x: number, y: number, z: number): number => {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
 };
 
 function bake(group: THREE.Group, id: DinoId): { meshes: THREE.SkinnedMesh[]; mats: THREE.Material[] } {
@@ -284,7 +406,12 @@ function bake(group: THREE.Group, id: DinoId): { meshes: THREE.SkinnedMesh[]; ma
         if (pal.stripes && n.y + n.z > 0.2 && Math.sin((p.z * 0.8 - p.y * 0.6) * 9) > 0.35) c.lerp(stripeDark, 0.7 * smooth(0.2, 0.7, n.y + n.z));
       } else if (tint === 'limb') c.copy(col.body).lerp(col.back, smooth(0.2, 0.95, n.y));
       else if (tint === 'belly') c.copy(col.belly);
-      else if (tint === 'accent') c.copy(col.accent).lerp(col.accentTip, smooth(0.55, 1, (localY.getY(i) - y0) / Math.max(1e-6, y1 - y0)));
+      else if (tint === 'bandage') {
+        // kain krem kusam: kotor acak per vertex + garis antar-lilitan (tengah pita, z lokal ≈ 0) lebih gelap
+        const dirt = 0.82 + 0.18 * hash3(p.x, p.y, p.z);
+        const seam = Math.abs(localY.getZ(i)) < 0.01 && m.geometry.type === 'TorusGeometry' ? 0.8 : 1;
+        c.copy(fixed.bandage).multiplyScalar(dirt * seam);
+      } else if (tint === 'accent') c.copy(col.accent).lerp(col.accentTip, smooth(0.55, 1, (localY.getY(i) - y0) / Math.max(1e-6, y1 - y0)));
       else c.copy(fixed[tint]);
       if (tint !== 'glint' && tint !== 'sclera' && tint !== 'iris') {
         // AO murah: makin dekat tanah makin gelap, permukaan yang menghadap bawah agak gelap
@@ -463,7 +590,12 @@ const FLASH = new THREE.Color(0.75, 0.1, 0.06);
 export function createDino(id: DinoId = 'bronto'): DinoView {
   const r = BUILD[id]();
   const { group, rig, head, legs, tail, jaw, ball, neckPivot } = r;
+  nameGaitBones(r);
+  const bandages = addBandages(r);
+  const bones = gaitBonesOf(group);
   const { mats } = bake(group, id);
+  // perban disembunyiin pakai bone scale 0 (sesudah bind), muncul di nyawa 1 lewat setBandaged
+  for (const b of bandages) b.scale.setScalar(0);
   const emissive = mats as SurfaceMaterial[];
   const headBase = head.position.clone();
   if (ball) ball.scale.setScalar(0);
@@ -472,19 +604,21 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
   return {
     group,
     body: mats[0] as SurfaceMaterial,
+    bones,
     setHeadScale: (k) => head.scale.setScalar(k),
     animate(t, o) {
       const stride = o.airborne ? 0.6 : Math.sin(t * 14) * 0.7;
       const quad = legs.length === 4;
-      legs.forEach((leg, i) => {
-        leg.rotation.x = o.airborne ? (i < 2 ? -0.6 : 0.6) : quad ? (i === 0 || i === 3 ? stride : -stride) : i === 0 ? stride : -stride;
-      });
+      if (!o.gait)
+        legs.forEach((leg, i) => {
+          leg.rotation.x = o.airborne ? (i < 2 ? -0.6 : 0.6) : quad ? (i === 0 || i === 3 ? stride : -stride) : i === 0 ? stride : -stride;
+        });
 
       // nunduk
       if (neckPivot) neckPivot.rotation.x += ((o.ducking ? 1.15 : 0) - neckPivot.rotation.x) * 0.3;
       duck += ((o.ducking ? 0.72 : 1) - duck) * 0.3;
       rig.scale.set(1, duck, 1);
-      rig.position.y = o.airborne || o.ducking ? 0 : Math.abs(Math.sin(t * 14)) * 0.06;
+      rig.position.y = o.gait || o.airborne || o.ducking ? 0 : Math.abs(Math.sin(t * 14)) * 0.06;
 
       // reset pose serangan (sembunyi = skala 0, karena mesh-nya skinned)
       rig.rotation.set(0, 0, 0);
@@ -496,6 +630,7 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
         legs.forEach((l) => l.scale.setScalar(1));
       }
       tail.rotation.y = Math.sin(t * 7) * 0.25;
+      tail.rotation.x = 0;
 
       const a = o.attackT;
       if (o.attack === 'ba') {
@@ -597,6 +732,9 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
   let lastT = 0;
   const head = model.getObjectByName(HEAD) ?? null;
   let headScale = 1;
+  const bones = gaitBonesOf(model);
+  // pose diam bone gait: dibalikin tiap frame sebelum mixer, biar gait (aditif) nggak numpuk
+  const rest = bones ? [bones.rig, bones.head, bones.tail, ...bones.legs].map((b) => ({ b, p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() })) : [];
   const play = (name: string) => {
     if (name === current) return;
     const next = actions.get(name);
@@ -609,6 +747,7 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
   return {
     group,
     body: mats.find((m) => m.name === DINO_MAT.body) ?? mats[0] ?? null,
+    bones,
     setHeadScale(k) {
       headScale = k;
       head?.scale.setScalar(k);
@@ -616,7 +755,14 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
     animate(t, o) {
       const dt = Math.max(0, Math.min(0.1, t - lastT));
       lastT = t;
-      play(o.attack === 'sa' ? 'sa' : o.attack === 'ba' ? 'ba' : o.airborne ? 'jump' : o.ducking ? 'duck' : t === 0 ? 'idle' : 'run');
+      // mode bebas: langkah dari gait, klip lari nggak dipakai
+      play(o.attack === 'sa' ? 'sa' : o.attack === 'ba' ? 'ba' : o.airborne ? 'jump' : o.ducking ? 'duck' : t === 0 || o.gait ? 'idle' : 'run');
+      if (o.gait)
+        for (const r of rest) {
+          r.b.position.copy(r.p);
+          r.b.quaternion.copy(r.q);
+          if (r.b !== head) r.b.scale.copy(r.s);
+        }
       mixer.update(dt);
       // klip bisa nimpa skala bone: pasang lagi sesudah mixer
       head?.scale.setScalar(headScale);

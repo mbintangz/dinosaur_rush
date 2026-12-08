@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { groundAt, ParticlePool, SHAPE, STRIP_HALF, stepCrossed } from '../../src/render/vfxSim';
+import { groundAt, ParticlePool, SHAPE, STRIP_HALF } from '../../src/render/vfxSim';
 
 describe('groundAt', () => {
   test('strip ke-k di 0.6·every + k·every, lebar ±STRIP_HALF', () => {
@@ -40,14 +40,5 @@ describe('ParticlePool', () => {
     expect(p.alpha(0)).toBeLessThanOrEqual(0.5);
     p.step(0.499, 0);
     expect(p.alpha(0)).toBeLessThan(0.01);
-  });
-});
-
-describe('stepCrossed', () => {
-  test('~2 langkah per siklus lari (14 rad/dtk)', () => {
-    let n = 0;
-    const dt = 1 / 60;
-    for (let t = dt; t <= (2 * Math.PI) / 14 + 1e-9; t += dt) if (stepCrossed(t - dt, t)) n++;
-    expect(n).toBe(2);
   });
 });

@@ -101,7 +101,7 @@ void main() {
 
 export interface Vfx {
   /** Rintangan pecah: serpihan + debu (toon: bintang kartun). */
-  burst(x: number, y: number, z: number, n?: number): void;
+  burst(x: number, y: number, z: number, n?: number, puffs?: number): void;
   /** Ambil telur: kilau emas kecil. */
   egg(x: number, y: number, z: number): void;
   /** Satu telapak napak. */
@@ -192,7 +192,7 @@ export function createVfx(scene: THREE.Scene, theme: Theme): Vfx {
   return {
     mesh,
     pool,
-    burst(x, y, z, count) {
+    burst(x, y, z, count, puffs = 3) {
       if (toon()) {
         for (let i = 0; i < 12; i++) {
           const a = (i / 12) * Math.PI * 2;
@@ -205,7 +205,10 @@ export function createVfx(scene: THREE.Scene, theme: Theme): Vfx {
           spawn({ x: x + rnd(-0.3, 0.3), y: y + rnd(0.3, 0.9), z, vx: Math.cos(a) * rnd(1.5, 3.2), vy: rnd(3, 5.5), vz: -Math.abs(Math.sin(a)) * rnd(0.5, 2), life: 0.75, size: rnd(0.2, 0.34), color: ROCK[themeId], gravity: 14, shape: SHAPE.shard, rot: a, spin: rnd(-9, 9), floor: true });
         }
       }
-      for (let i = 0; i < 3; i++) puff(x + (i - 1) * 0.4, y + 0.35, z, DUST[themeId], 0.9, { vx: (i - 1) * 0.8, vy: 0.6, life: 0.6 });
+      for (let i = 0; i < puffs; i++) {
+        const o = i - (puffs - 1) / 2;
+        puff(x + o * 0.4, y + 0.35, z, DUST[themeId], 0.9, { vx: o * 0.8, vy: 0.6, life: 0.6 });
+      }
     },
     egg(x, y, z) {
       for (let i = 0; i < 5; i++) {

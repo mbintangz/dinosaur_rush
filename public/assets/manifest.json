@@ -4,7 +4,7 @@
   {
    "file": "dino_bronto.glb",
    "kind": "dino",
-   "triangles": 5776,
+   "triangles": 5968,
    "clips": [
     "idle",
     "run",
@@ -14,12 +14,12 @@
     "sa",
     "hit"
    ],
-   "bytes": 374344
+   "bytes": 388184
   },
   {
    "file": "dino_stego.glb",
    "kind": "dino",
-   "triangles": 3832,
+   "triangles": 4024,
    "clips": [
     "idle",
     "run",
@@ -29,12 +29,12 @@
     "sa",
     "hit"
    ],
-   "bytes": 248296
+   "bytes": 262104
   },
   {
    "file": "dino_trex.glb",
    "kind": "dino",
-   "triangles": 4260,
+   "triangles": 4452,
    "clips": [
     "idle",
     "run",
@@ -44,7 +44,7 @@
     "sa",
     "hit"
    ],
-   "bytes": 255992
+   "bytes": 269848
   },
   {
    "file": "egg.glb",
