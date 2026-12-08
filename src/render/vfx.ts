@@ -234,7 +234,7 @@ export function createVfx(scene: THREE.Scene, theme: Theme): Vfx {
       spawn({ x, y, z, life: 0.35, size: 0.2, size1: 0.9, color: GOLD, alpha: 0.8, shape: SHAPE.ring });
     },
     setBurst(x, y, z) {
-      spawn({ x, y: 0.05, z, life: 0.6, size: 0.6, size1: 4, color: GOLD, alpha: 0.9, shape: SHAPE.ring });
+      spawn({ x, y: 0.05, z, life: 0.6, size: 0.6, size1: 3, color: GOLD, alpha: 0.9, shape: SHAPE.ring });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
         spawn({ x, y, z, vx: Math.cos(a) * 3.2, vy: 2.5 + (i % 2) * 1.5, vz: Math.sin(a) * 3.2, life: 0.7, size: 0.3, size1: 0.1, color: GOLD, gravity: 6, shape: toon() ? SHAPE.star : SHAPE.shard, rot: a, spin: rnd(-6, 6) });
