@@ -107,12 +107,14 @@ export function createAnalogTracker(view: View, opts: { leftHanded?: boolean } =
 
 export type AnalogTracker = ReturnType<typeof createAnalogTracker>;
 
-const KEY_ACTION: Record<string, FreeAction> = {
+export const KEY_ACTION: Record<string, FreeAction> = {
   ' ': 'jump',
   Spacebar: 'jump',
   ArrowDown: 'slide',
   c: 'slide',
   C: 'slide',
+  s: 'slide',
+  S: 'slide',
   j: 'ba',
   J: 'ba',
   k: 'sa',

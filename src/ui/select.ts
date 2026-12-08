@@ -2,10 +2,11 @@ import { DINO_IDS, DINOS, type DinoId } from '../logic/dinos';
 import type { MissionStage } from '../logic/missions';
 import { createMissionList } from './missionList';
 
-const BLURB: Record<DinoId, string> = {
-  bronto: 'Tap: Dash pecahin batu · Tahan: Guling x2, kebal',
-  trex: 'Tap: Sundul batu di depan · Tahan: Gigit x2, kebal',
-  stego: 'Tap: Dash pecahin batu · Tahan: Putar ekor 3 jalur',
+/** Ringkas BA/SA per dino (mode bebas: tombol BA/SA, nggak ada jalur). */
+export const BLURB: Record<DinoId, string> = {
+  bronto: 'BA: Dash pecahin batu · SA: Guling x2, kebal',
+  trex: 'BA: Seruduk batu di depan · SA: Kepala Raksasa, kebal',
+  stego: 'BA: Dash pecahin batu · SA: Putar ekor sekeliling, kebal',
 };
 
 export interface SelectOpts {
