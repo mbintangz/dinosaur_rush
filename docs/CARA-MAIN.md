@@ -30,7 +30,7 @@ Layar pertama adalah **peta stage**. Dari atas ke bawah:
 | 🌲 **Stage 3** | Rawa & Hutan | 3:30 | Stego |
 
 - Baru pertama main? Pilih **Tutorial** dulu (ada tulisan **Mulai di sini!**).
-- Angka kecil di kartu stage (90 / 135 / 180 dtk) itu perkiraan lama lari kalau lancar terus. Batas waktu sebenarnya lebih longgar, lihat tabel di atas.
+- Di kartu stage ada ⏱️ batas waktunya (2:00 / 2:45 / 3:30), sama kayak tabel di atas.
 - Stage yang ada 🔒 masih terkunci. Bukanya pakai **bintang ⭐** (lihat bagian 8).
 - Angka **⭐ 0 / 15** di atas itu jumlah bintangmu dari semua stage.
 - Tombol di bawah peta: **🎵 Musik**, **🔊 Suara**, **🫨 Gerak minim**, **🫲 Kidal**, **🎨 Grafis**, dan **❓ Cara main** (lihat bagian 10 dan 13).
@@ -226,7 +226,7 @@ Habis tamat, muncul layar **Tamat!**: jumlah telur & batu, misi yang berhasil �
 
 <img src="img/cara-main-09-jeda.jpg" alt="Layar Jeda: tombol Musik, Suara, Gerak minim, Kidal, Grafis, dan Cara main, lalu Lanjut, Ulangi, dan Pilih stage" width="240">
 
-- Tekan tombol bulat **⏸** di pojok kanan atas. Layar jeda nunjukin semua pengaturan (Musik, Suara, Gerak minim, Kidal, Grafis) dan tombol **❓ Cara main**. Musiknya juga ikut diam selama jeda, dan waktu berhenti.
+- Tekan tombol bulat **⏸** di pojok kanan atas. Layar jeda nunjukin daftar misi stage-nya, semua pengaturan (Musik, Suara, Gerak minim, Kidal, Grafis) dan tombol **❓ Cara main**. Musiknya juga ikut diam selama jeda, dan waktu berhenti.
 - Game **otomatis jeda** kalau pindah app, narik notifikasi, atau layar mati.
 - Tekan **Lanjut**, terus ada hitung mundur **3, 2, 1** (pakai bunyi tik) biar kamu siap dulu.
 - Mau mulai dari awal atau ganti stage? Tekan **Ulangi** (mulai stage ini dari awal) atau **Pilih stage** (balik ke peta) di layar jeda.
@@ -261,11 +261,19 @@ Dino dan rintangan pakai **model 3D** original.
 
 | Pilihan | Artinya |
 |---|---|
-| **Auto** (bawaan) | Di awal tiap lari game ngukur kelancarannya ±3 detik. Kalau berat, detailnya **diturunin sendiri** dan diingat. Mode ini cuma bisa turun, nggak naik lagi sendiri |
-| **Tinggi** | Detail penuh terus, nggak pernah diturunin. Cocok buat HP kencang atau PC |
-| **Rendah** | Resolusi sedikit lebih rendah, pohon & meteor lebih sedikit. Lebih adem dan hemat baterai |
+| **Auto** (bawaan) | Game mantau FPS selama lari. Kalau HP-nya ngos-ngosan (di bawah ~55 FPS), detailnya **diturunin satu tangga tiap ±3 detik**: bayangan lebih kecil → resolusi turun → jalur disederhanain → menengah → rendah. Cuma bisa turun, nggak naik lagi sendiri, dan hasilnya diingat |
+| **Tinggi** | Detail penuh terus (termasuk bayangan asli dino dan rintangan), nggak pernah diturunin. Cocok buat HP kencang atau PC |
+| **Rendah** | Resolusi sedikit lebih rendah, pohon & meteor lebih sedikit, bayangan jadi bulatan gelap sederhana. Lebih adem dan hemat baterai |
 
-Urutannya: Auto → Tinggi → Rendah → balik ke Auto. Cara mainnya sama persis di semua pilihan.
+Urutannya: Auto → Tinggi → Rendah → balik ke Auto. Cara mainnya sama persis di semua pilihan. Milih Tinggi atau Rendah sendiri = penurunan otomatis dimatiin.
+
+Penasaran FPS HP-mu? Tambahin `?stats=1` di link, nanti muncul tulisan kecil: tingkat grafis · FPS · ms · draw call · ribu segitiga.
+
+**Yang kelihatan makin hidup (tingkat Tinggi/Menengah):**
+- 💧 Lewat rawa atau danau lumpur: air **beriak** dan **muncrat** tiap diinjek.
+- 👣 Di pasir dan lumpur dino ninggalin **jejak kaki**, abis nyebrang air ada jejak basah sebentar.
+- 🥚 Telur dipungut = **percikan + loncat terbang ke counter**. Set 5 lengkap = ledakan **x2**.
+- 🌑 Dino dan rintangan punya **bayangan**, jadi gampang nebak jarak.
 
 ### 🫨 Gerak minim
 
@@ -288,7 +296,7 @@ Kalau **on**, tombol **BA dan SA pindah ke pojok kiri bawah** (biar dipencet pak
 | ↑ / W (**tahan**) | lari maju (kayak nyentuh layar) |
 | ← / A dan → / D (**tahan**) | belok kiri / kanan |
 | Spasi | lompat |
-| ↓ / C | sliding |
+| ↓ / C / S | sliding |
 | J | BA (serangan dasar) |
 | K | SA (jurus spesial) |
 | P atau Esc | jeda / lanjut |
