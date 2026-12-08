@@ -37,6 +37,21 @@ export function createLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   const sun = new THREE.DirectionalLight(lit ? 0xfff1d6 : 0xffffff, SUN);
   sun.position.set(...SUN_DIR);
   scene.add(sun);
+  scene.add(sun.target);
+  // bayangan asli (art book §3): frustum 14×20 u ikut dino, PCF soft
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const cam = sun.shadow.camera;
+  cam.left = -7;
+  cam.right = 7;
+  cam.top = 10;
+  cam.bottom = -10;
+  cam.near = 0.5;
+  cam.far = 40;
+  sun.shadow.normalBias = 0.02;
+  sun.shadow.intensity = 0.6;
+  let shadowSize = 0;
+  const followAt = new THREE.Vector3();
+  const sunOffset = new THREE.Vector3(...SUN_DIR);
   const skyDome = createSkyDome();
   skyDome.mesh.visible = lit;
   scene.add(skyDome.mesh);
@@ -63,7 +78,8 @@ export function createLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     sun.color.setHex(m.sunColor);
     sun.intensity = SUN * m.sun;
     const e = THREE.MathUtils.degToRad(m.sunElev);
-    sun.position.set(SUN_DIR[0], Math.tan(e) * 5, SUN_DIR[2]);
+    sunOffset.set(SUN_DIR[0], Math.tan(e) * 5, SUN_DIR[2]);
+    sun.position.copy(followAt).add(sunOffset);
     hemi.intensity = HEMI * m.fill;
     scene.environmentIntensity = 0.75 * m.fill;
     scene.environment = envs.length ? envs[Math.round(level)] : null;
@@ -100,6 +116,25 @@ export function createLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene
       applyEnv();
       fog.near = fogOverride ? fogOverride.near : theme.fogNear;
       fog.far = fogOverride ? fogOverride.far : theme.fogFar;
+    },
+    /** 0 = matiin + buang shadow map (balikin memori), 512/1024 = ukuran map. */
+    setShadow(size: 0 | 512 | 1024) {
+      if (size === shadowSize) return;
+      shadowSize = size;
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      renderer.shadowMap.enabled = size > 0;
+      sun.castShadow = size > 0;
+      if (size) sun.shadow.mapSize.set(size, size);
+    },
+    get shadow() {
+      return shadowSize;
+    },
+    /** Frustum bayangan ikut dino (koordinat scene). */
+    follow(x: number, z: number) {
+      followAt.set(x, 0, z);
+      sun.target.position.copy(followAt);
+      sun.position.copy(followAt).add(sunOffset);
     },
     setFog(near: number, far: number) {
       fogOverride = { near, far };

@@ -36,7 +36,7 @@ export function createObstacleInstances(scene: THREE.Scene, skins: Skins, behind
       const mesh = new THREE.InstancedMesh(m.geometry, m.material, CAP);
       mesh.count = 0;
       mesh.frustumCulled = false;
-      mesh.castShadow = m.castShadow;
+      mesh.castShadow = false;
       root.add(mesh);
       parts[kind].push({ mesh, local: m.matrixWorld.clone() });
     });
@@ -66,6 +66,10 @@ export function createObstacleInstances(scene: THREE.Scene, skins: Skins, behind
           p.mesh.count = used[k];
           p.mesh.instanceMatrix.needsUpdate = true;
         }
+    },
+    /** Bayangan asli (tier high): semua part rintangan ikut cast. */
+    setCast(on: boolean) {
+      for (const k of KINDS) for (const p of parts[k]) p.mesh.castShadow = on;
     },
     dispose() {
       scene.remove(root);

@@ -42,7 +42,7 @@ function bandTexture(t: Theme['track']): THREE.CanvasTexture {
  * Pita jalur di sepanjang centerline (sampel tiap 2 u) + tanggul rendah di kiri/kanan.
  * Koordinat render: x = x dunia, z = −z dunia. Geser mesh.position.z = z pemain buat frame relatif.
  */
-export function buildCorridor(map: RallyMap, theme: Theme): THREE.Mesh {
+export function buildCorridor(map: RallyMap, theme: Theme, flat = false): THREE.Mesh {
   const half = FREE.halfWidth;
   // profil melintang: luar kiri → tanggul → tepi jalur → ... (x offset, y, warna)
   const prof: [number, number, number][] = [
@@ -82,7 +82,7 @@ export function buildCorridor(map: RallyMap, theme: Theme): THREE.Mesh {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const mat = surfaceMap(bandTexture(theme.track), { pattern: 'ground', amp: 0.3, scale: 0.7, rough: 0.9 });
+  const mat = surfaceMap(bandTexture(theme.track), { pattern: flat ? 'none' : 'ground', amp: 0.3, scale: 0.7, rough: 0.9 });
   mat.vertexColors = true;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
