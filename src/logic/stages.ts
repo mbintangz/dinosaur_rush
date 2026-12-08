@@ -1,5 +1,5 @@
 import type { DinoId } from './dinos';
-import type { ObstacleKind } from './track';
+import type { ObstacleKind } from './kinds';
 
 export type StageId = 'tutorial' | 'land' | 'dirt' | 'forest';
 export type ThemeId = 'land' | 'dirt' | 'forest';

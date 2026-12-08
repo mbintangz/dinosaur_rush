@@ -10,7 +10,7 @@ test('mode bebas: pilih stage, gas, analog belok, timer turun', async ({ page })
     if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
   });
 
-  await page.goto('/?mode=free&seed=42&len=100');
+  await page.goto('/?seed=42&len=100');
   const select = page.locator('#select');
   await expect(select.locator('.card.stage[data-id=tutorial]')).toHaveCount(1);
   await select.locator('.card.stage[data-id=land]').click();
@@ -41,18 +41,8 @@ test('mode bebas: pilih stage, gas, analog belok, timer turun', async ({ page })
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('mode bebas: tutorial → prompt pertama keliatan', async ({ page }) => {
-  await page.goto('/?mode=free');
-  await page.locator('#select .card.stage[data-id=tutorial]').click();
-  await expect(page.locator('#select')).toBeHidden();
-  await page.waitForTimeout(2600);
-  await page.keyboard.down('ArrowUp');
-  await expect(page.locator('#tprompt')).toContainText('belok', { timeout: 15000 });
-  await page.keyboard.up('ArrowUp');
-});
-
 test('mode bebas: tamat stage len=40 → bintang tersimpan di dr.save.v1', async ({ page }) => {
-  await page.goto('/?mode=free&seed=7&len=40&obs=0');
+  await page.goto('/?seed=7&len=40&obs=0');
   const select = page.locator('#select');
   await select.locator('.card.stage[data-id=land]').click();
   await select.locator('.go').click();

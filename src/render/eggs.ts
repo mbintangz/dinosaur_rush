@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import { CONFIG } from '../logic/config';
 import type { FreeEgg } from '../logic/free/field';
-import type { Egg } from '../logic/track';
 import { surface } from './materials';
 
 const MAX = 150;
@@ -42,7 +40,7 @@ export function createEggView(scene: THREE.Scene, behind = BEHIND) {
       mat.vertexColors = !!g.attributes.color;
       mat.needsUpdate = true;
     },
-    sync(eggs: readonly (Egg | FreeEgg)[], collected: ReadonlySet<number>, distance: number, t: number) {
+    sync(eggs: readonly FreeEgg[], collected: ReadonlySet<number>, distance: number, t: number) {
       let n = 0;
       for (const e of eggs) {
         const rel = e.z - distance;
@@ -50,7 +48,7 @@ export function createEggView(scene: THREE.Scene, behind = BEHIND) {
         if (rel > AHEAD || n >= MAX) break;
         if (collected.has(e.id)) continue;
         q.setFromAxisAngle(up, t * 3 + e.id);
-        pos.set('lane' in e ? CONFIG.laneX[e.lane] : e.x, 0.55 + Math.sin(t * 4 + e.id) * 0.1, -rel);
+        pos.set(e.x, 0.55 + Math.sin(t * 4 + e.id) * 0.1, -rel);
         m.compose(pos, q, one);
         mesh.setMatrixAt(n++, m);
       }

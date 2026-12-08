@@ -1,11 +1,10 @@
 import { CONFIG } from '../logic/config';
 import { DINOS, SA_METER_MAX } from '../logic/dinos';
 import { freeProgress, type FreeGame } from '../logic/free/freeGame';
-import { countdownValue, progress, type GameState } from '../logic/game';
+import { countdownValue } from '../logic/common';
 
 export interface Hud {
-  /** Mode lane (GameState) atau mode bebas (FreeGame). */
-  update(s: GameState | FreeGame): void;
+  update(s: FreeGame): void;
   /** Timer mode bebas (detik, m:ss, merah ≤ 10 dtk); null = sembunyi. */
   setTimer(sec: number | null): void;
   setFps(fps: number | null): void;
@@ -37,7 +36,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       <button class="pause" type="button" aria-label="Jeda">⏸</button>
     </div>
     <div class="sa">
-      <div class="meter"><div class="fill"></div><span class="hint">TAHAN!</span></div>
+      <div class="meter"><div class="fill"></div><span class="hint">SA!</span></div>
       <div class="cd"><div></div></div>
     </div>
     <div class="banner"></div>
@@ -91,7 +90,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
         eggsEl.firstChild!.textContent = `🥚 ${lastEggs}`;
       }
       eggsEl.hidden = s.eggs.length === 0;
-      const prog = 'distance' in s ? progress(s) : freeProgress(s);
+      const prog = freeProgress(s);
       const pct = Math.round(prog * 1000) / 10;
       if (pct !== lastPct) {
         lastPct = pct;

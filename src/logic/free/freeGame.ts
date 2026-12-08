@@ -1,8 +1,8 @@
 import { CONFIG } from '../config';
 import { DINOS, METER_PER_PASS, METER_PER_ROCK, SA_METER_MAX, type AttackDef, type DinoId } from '../dinos';
-import { strikesNow, type RunStats, type Status } from '../game';
+import { strikesNow, type RunStats, type Status } from '../common';
 import type { RunResult } from '../missions';
-import { activeAttack } from '../player';
+import { activeAttack } from '../common';
 import { STAGES, type StageId } from '../stages';
 import { waveAt, waveBounds, type WaveIndex } from '../waves';
 import { blocks, circleHitsBox, type FreeObstacle } from './collide';

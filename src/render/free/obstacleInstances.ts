@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { FreeObstacle } from '../../logic/free/collide';
-import type { ObstacleKind } from '../../logic/track';
+import type { ObstacleKind } from '../../logic/kinds';
 import { disposeObject } from '../dispose';
 import type { Skins } from '../obstacles';
 
