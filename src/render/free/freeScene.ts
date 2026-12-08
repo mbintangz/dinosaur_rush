@@ -24,12 +24,15 @@ import { buildCorridor } from './corridor';
 import { createObstacleInstances } from './obstacleInstances';
 import { cameraPose, RIG, type Pose } from './cameraRig';
 
-/** Titik lecet per dino (sisi panggul, object-space badan). */
+/** Titik lecet per dino: punggung atas (kamera di atas), object-space badan. z = titik tengah sepanjang punggung. */
 const WOUND_AT: Record<DinoId, { x: number; y: number; z: number }> = {
-  bronto: { x: 0.62, y: 1.15, z: 0.25 },
-  trex: { x: 0.52, y: 1.25, z: 0.35 },
-  stego: { x: 0.52, y: 0.85, z: 0.2 },
+  bronto: { x: 0.3, y: 1.35, z: 0.2 },
+  trex: { x: 0.3, y: 1.45, z: 0.3 },
+  stego: { x: 0.3, y: 1.0, z: 0.15 },
 };
+/** Geser z luka ke-i sepanjang punggung (biar nggak numpuk). */
+const WOUND_DZ = [0, 0.45, -0.35, 0.8];
+const WOUND_R = 0.6;
 
 /** Kamera tinggi → tanah di belakang dino masih kelihatan sampai ±20 u. */
 const BEHIND = 24;
@@ -156,14 +159,14 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       flashT = HIT_FEEL.flash;
       trauma = addTrauma(trauma, HIT_FEEL.trauma, reduceMotion);
       fx.burst(p.x, 0.3, 0, HIT_FEEL.particles);
-      // luka di sisi badan yang kena (koordinat lokal badan, model ngadep −z), di panggul biar keliatan dari kamera atas-belakang
+      // luka di punggung atas, sisi yang kena (koordinat lokal badan, model ngadep −z) biar keliatan dari kamera atas
       const o = s.obstacles.find((q) => q.id === obstacleId);
       const side = o ? (o.x - p.x) * Math.cos(p.heading) - (o.z - p.z) * Math.sin(p.heading) : 0;
       const at = WOUND_AT[p.dino];
       const wounded = 3 - Math.max(0, p.hearts);
       for (let i = wounds.filter((w) => w.r > 0).length; i < wounded; i++) {
         const sx = Math.abs(side) > 0.3 ? Math.sign(side) : i % 2 === 0 ? 1 : -1;
-        wounds = addWound(wounds, { x: sx * at.x, y: at.y + i * 0.1, z: at.z + i * 0.35 }, 0.45, clock);
+        wounds = addWound(wounds, { x: sx * at.x, y: at.y, z: at.z + WOUND_DZ[i % WOUND_DZ.length] }, WOUND_R, clock);
       }
     },
     setReduceMotion(on) {

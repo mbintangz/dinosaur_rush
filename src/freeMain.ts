@@ -316,7 +316,7 @@ function handle(e: FreeEvent) {
   } else if (e.type === 'waveStart' && e.wave !== undefined) {
     if (e.wave === 2) {
       hud.banner('Wave 3! NGEBUT!', true);
-      hud.setVignette(0.5, 1);
+      hud.setVignette(0.4, 1);
       audio.setDanger(true);
       vibrate([100, 50, 100]);
     } else if (e.wave === 1) hud.banner('Wave 2!');
