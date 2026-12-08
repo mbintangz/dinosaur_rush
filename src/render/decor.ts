@@ -107,6 +107,8 @@ export interface DecorOptions {
   readonly centerX?: (z: number) => number;
   /** Dekor di belakang dino masih kelihatan segini. */
   readonly behind?: number;
+  /** Jarak dekor jauh (bukit) dari tepi jalur. Kamera tinggi mode bebas butuh lebih jauh biar bukit nggak nutup layar. */
+  readonly farGap?: number;
 }
 
 export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts: DecorOptions = {}): Decor {
@@ -114,6 +116,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts:
   const margin = opts.margin ?? 1.4;
   const centerX = opts.centerX ?? (() => 0);
   const behind = opts.behind ?? BEHIND;
+  const farGap = opts.farGap ?? 9.7;
   const root = new THREE.Group();
   scene.add(root);
   const rnd = createRng(7);
@@ -130,7 +133,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts:
           type: pick,
           index: counts[pick]++,
           baseZ: r * spacing + rnd() * spacing * 0.6,
-          x: side * (far ? half + 9.7 + rnd() * 9 : half + margin + rnd() * 4),
+          x: side * (far ? half + farGap + rnd() * 9 : half + margin + rnd() * 4),
           rotY: rnd() * Math.PI * 2,
           scale: s0 + rnd() * (s1 - s0),
         });

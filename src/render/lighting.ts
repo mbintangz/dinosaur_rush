@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createEnv, createSkyDome, type SkyDef } from './env';
-import { getLook, mood as moodUniforms } from './materials';
+import { getLook, mood as moodUniforms, setParticleLight } from './materials';
 import { moodAt, stepLevel, WAVES, type Mood } from './mood';
 import type { Theme } from './themes';
 
@@ -69,6 +69,7 @@ export function createLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     scene.environment = envs.length ? envs[Math.round(level)] : null;
     moodUniforms.rimColor.value.setHex(m.rimColor);
     moodUniforms.rimStrength.value = m.rimStrength;
+    setParticleLight(sun.position, m.sunColor, m.sun, m.fog, m.fill);
   };
   applyEnv();
 

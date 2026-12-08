@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ThemeId } from '../logic/stages';
+import { LIT_SPRITE_FRAG, LIT_SPRITE_VERT, litSpriteUniforms } from './materials';
 import { ambientCounts, AMBIENT_KINDS, type AmbientKind, type KindId } from './ambientKinds';
 
 // Partikel atmosfer per tema + wave (art bible bagian 12): serbuk di land, angin pasir di dirt,
@@ -11,9 +12,11 @@ attribute vec4 aColor;
 attribute vec2 aSize;
 varying vec4 vColor;
 varying vec2 vUv;
+${LIT_SPRITE_VERT}
 #include <fog_pars_vertex>
 void main() {
   vUv = uv;
+  vSunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
   vColor = aColor;
   vec4 mvPosition = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   mvPosition.xy += position.xy * aSize;
@@ -23,12 +26,17 @@ void main() {
 const FRAG = /* glsl */ `
 varying vec4 vColor;
 varying vec2 vUv;
+${LIT_SPRITE_FRAG}
 #include <fog_pars_fragment>
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float a = smoothstep(1.0, 0.15, length(p)) * vColor.a;
   if (a < 0.01) discard;
+#ifdef LIT
+  gl_FragColor = vec4(litSprite(vColor.rgb, p), a);
+#else
   gl_FragColor = vec4(vColor.rgb, a);
+#endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -56,7 +64,9 @@ function makePool(additive: boolean): Pool {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...litSpriteUniforms() },
+    // Debu/pasir/abu (normal blend) kena cahaya matahari; bara + kunang-kunang (additive) tetap nyala sendiri.
+    defines: additive ? {} : { LIT: '' },
     fog: true,
     transparent: true,
     depthWrite: false,

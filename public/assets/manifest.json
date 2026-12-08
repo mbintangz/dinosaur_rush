@@ -19,7 +19,7 @@
   {
    "file": "dino_stego.glb",
    "kind": "dino",
-   "triangles": 4024,
+   "triangles": 4072,
    "clips": [
     "idle",
     "run",
@@ -29,7 +29,7 @@
     "sa",
     "hit"
    ],
-   "bytes": 262104
+   "bytes": 263960
   },
   {
    "file": "dino_trex.glb",

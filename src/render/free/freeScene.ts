@@ -94,7 +94,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   let map: FreeGame['map'] | null = null;
   let corridor: THREE.Mesh | null = null;
   let tier: Tier = 'high';
-  const decorOpts = { half: FREE.halfWidth, margin: 6, behind: BEHIND, centerX: (z: number) => (map ? map.centerX(Math.max(0, z)) : 0) };
+  const decorOpts = { half: FREE.halfWidth, margin: 6, farGap: 22, behind: BEHIND, centerX: (z: number) => (map ? map.centerX(Math.max(0, z)) : 0) };
   let decor: Decor = createDecor(scene, theme, TIERS[tier].decor, decorOpts);
 
   const finish = buildFinish(FREE.halfWidth * 2);

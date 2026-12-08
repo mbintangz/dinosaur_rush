@@ -9,18 +9,31 @@ const PERIOD = 4;
 const BERM = 1.0;
 const BERM_H = 0.3;
 
+/**
+ * Warna melintang jalur (Byakuya, S15): bukan pita melintang lagi (dari kamera atas keliatan kayak anak tangga),
+ * tapi gradasi halus: pinggir lebih gelap + 2 alur bekas injakan memanjang searah lari. Variasi sepanjang jalur
+ * datang dari pola 'ground' (noise), bukan dari tekstur ini.
+ */
 function bandTexture(t: Theme['track']): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 8;
-  c.height = 64;
+  c.width = 64;
+  c.height = 4;
   const g = c.getContext('2d')!;
-  g.fillStyle = t.a;
-  g.fillRect(0, 0, 8, 64);
-  g.fillStyle = t.b;
-  g.fillRect(0, 0, 8, 32);
+  const grad = g.createLinearGradient(0, 0, 64, 0);
+  grad.addColorStop(0, t.b);
+  grad.addColorStop(0.12, t.a);
+  grad.addColorStop(0.3, t.b);
+  grad.addColorStop(0.42, t.a);
+  grad.addColorStop(0.58, t.a);
+  grad.addColorStop(0.7, t.b);
+  grad.addColorStop(0.88, t.a);
+  grad.addColorStop(1, t.b);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 4);
   const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.NearestFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

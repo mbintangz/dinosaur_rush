@@ -554,11 +554,12 @@ function buildStego(): Rig {
   part(rig, new THREE.CapsuleGeometry(0.2, 0.35, 4, 10), 'skin', [0, 0.8, -0.78], [Math.PI / 2 - 0.35, 0, 0]);
 
   const plate = plateGeo();
-  const sizes = [0.55, 0.82, 1.0, 0.88, 0.62];
-  for (let i = 0; i < 5; i++)
+  // Menyebar dari bahu sampai pangkal ekor (Byakuya S15: dulu numpuk di tengah punggung dari kamera atas).
+  const sizes = [0.5, 0.78, 1.0, 0.95, 0.75, 0.55];
+  for (let i = 0; i < sizes.length; i++)
     for (const side of [-1, 1]) {
       const size = sizes[i];
-      const z = -0.66 + i * 0.32 + side * 0.08;
+      const z = -0.72 + i * 0.32 + side * 0.08;
       const top = torsoC[1] + torsoR[1] * Math.sqrt(Math.max(0, 1 - (z / torsoR[2]) ** 2));
       const h = 0.3 * size;
       part(rig, plate.clone(), 'accent', [side * 0.1, top + h * 0.45, z], [0, 0, side * 0.3], [0.045, h, 0.26 * size], 0.9);
