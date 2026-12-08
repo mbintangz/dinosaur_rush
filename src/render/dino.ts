@@ -20,7 +20,14 @@ export interface AnimOpts {
 export interface DinoView {
   readonly group: THREE.Group;
   animate(t: number, opts: AnimOpts): void;
+  /** Material badan (luka dipasang lewat setWounds). */
+  readonly body: SurfaceMaterial | null;
+  /** Skala bone kepala (T-Rex Kepala Raksasa). 1 = normal. */
+  setHeadScale(s: number): void;
 }
+
+/** Nama bone kepala (model kode + GLB). */
+export const HEAD = 'head';
 
 // ---------------------------------------------------------------------------
 // Palet & material (art bible v0.2, Byakuya). Warna di-bake ke vertex color biar
@@ -72,7 +79,7 @@ export const DINO_SKIN: Record<DinoId, SurfaceOpts> = {
 };
 
 function makeMaterials(skin: SurfaceOpts): Record<Bucket, THREE.Material> {
-  const body = surface(0xffffff, { rough: 0.78, ...skin });
+  const body = surface(0xffffff, { rough: 0.78, ...skin, wounds: true });
   const eye = surface(0xffffff, { rough: 0.15 });
   for (const m of [body, eye]) m.vertexColors = true;
   // catchlight: unlit, selalu terang di cahaya apa pun
@@ -350,6 +357,7 @@ function buildBronto(): Rig {
   part(neckPivot, sphere(0.3, 10, 6), 'skin', [0, -0.22, 0.24]);
   part(neckPivot, taperTube([[0, -0.3, 0.32], [0, 0.25, -0.05], [0, 0.6, -0.05], [0, 0.85, -0.28], [0, 0.97, -0.45]], 0.3, 0.17, 12, 10), 'skin');
   const head = bone(neckPivot, 0, 0.98, -0.5);
+  head.name = HEAD;
   part(head, sphere(0.3, 16, 12), 'skin', [0, 0.02, 0.02], [0, 0, 0], [0.95, 0.85, 1.15]);
   part(head, sphere(0.24, 14, 10), 'skin', [0, -0.05, -0.24], [0, 0, 0], [1, 0.78, 1.1]);
   addEyes(head, 0.19, 0.1, -0.1, 0.1);
@@ -379,6 +387,7 @@ function buildTrex(): Rig {
   part(rig, sphere(0.42, 12, 10), 'belly', [0, 1.02, -0.28], [0.35, 0, 0], [0.82, 1.05, 0.62]);
 
   const head = bone(rig, 0, 1.9, -0.5);
+  head.name = HEAD;
   part(head, wedge(0.95, 0.66, 1.15, 0.66, 0.06), 'skin', [0, 0.05, -0.25]);
   for (const side of [-1, 1]) part(head, sphere(0.1, 8, 6), 'skin', [side * 0.3, 0.3, -0.3], [0, 0, side * 0.25], [1.2, 0.45, 1.5]);
   addEyes(head, 0.36, 0.2, -0.3, 0.12);
@@ -430,6 +439,7 @@ function buildStego(): Rig {
   plate.dispose();
 
   const head = bone(rig, 0, 0.72, -1.05);
+  head.name = HEAD;
   part(head, sphere(0.27, 14, 10), 'skin', [0, 0, -0.03], [0, 0, 0], [0.9, 0.8, 1.25]);
   part(head, sphere(0.17, 10, 8), 'skin', [0, -0.06, -0.3], [0, 0, 0], [1, 0.8, 1.1]);
   addEyes(head, 0.15, 0.08, -0.12, 0.09);
@@ -461,6 +471,8 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
 
   return {
     group,
+    body: mats[0] as SurfaceMaterial,
+    setHeadScale: (k) => head.scale.setScalar(k),
     animate(t, o) {
       const stride = o.airborne ? 0.6 : Math.sin(t * 14) * 0.7;
       const quad = legs.length === 4;
@@ -583,6 +595,8 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
   }
   let current = '';
   let lastT = 0;
+  const head = model.getObjectByName(HEAD) ?? null;
+  let headScale = 1;
   const play = (name: string) => {
     if (name === current) return;
     const next = actions.get(name);
@@ -594,11 +608,18 @@ export function createGltfDino(source: THREE.Group & { animations: THREE.Animati
   };
   return {
     group,
+    body: mats.find((m) => m.name === DINO_MAT.body) ?? mats[0] ?? null,
+    setHeadScale(k) {
+      headScale = k;
+      head?.scale.setScalar(k);
+    },
     animate(t, o) {
       const dt = Math.max(0, Math.min(0.1, t - lastT));
       lastT = t;
       play(o.attack === 'sa' ? 'sa' : o.attack === 'ba' ? 'ba' : o.airborne ? 'jump' : o.ducking ? 'duck' : t === 0 ? 'idle' : 'run');
       mixer.update(dt);
+      // klip bisa nimpa skala bone: pasang lagi sesudah mixer
+      head?.scale.setScalar(headScale);
       const glow = o.attack === 'sa' ? 0.35 + Math.sin(t * 20) * 0.15 : 0;
       for (const m of mats) {
         if (o.flash) m.emissive.copy(FLASH);

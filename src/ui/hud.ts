@@ -17,6 +17,10 @@ export interface Hud {
   banner(text: string, danger?: boolean): void;
   /** Vinyet merah di pinggir layar: intensitas 0..1, kedip per detik. */
   setVignette(intensity: number, pulseHz: number): void;
+  /** Pop kecil di sebelah telur ("x2!"). */
+  pop(text: string): void;
+  /** Progres misi live (satu baris kecil); null = sembunyi. */
+  setMissions(text: string | null): void;
 }
 
 export interface OverlayButton {
@@ -27,7 +31,7 @@ export interface OverlayButton {
 export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HTMLElement, onPause: () => void): Hud {
   root.innerHTML = `
     <div class="top">
-      <div class="col"><div class="hearts" aria-label="nyawa"></div><div class="eggs" aria-label="telur">🥚 0</div></div>
+      <div class="col"><div class="hearts" aria-label="nyawa"></div><div class="eggs" aria-label="telur">🥚 0<b class="x2"></b></div><div class="mprog" hidden></div></div>
       <div class="bar"><div class="seg"><div></div></div><div class="seg"><div></div></div><div class="seg w3"><div></div></div></div>
       <div class="timer" hidden></div>
       <button class="pause" type="button" aria-label="Jeda">⏸</button>
@@ -45,6 +49,9 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
   let lastWave = -1;
   let lastEggs = -1;
   const eggsEl = root.querySelector<HTMLDivElement>('.eggs')!;
+  const x2 = eggsEl.querySelector<HTMLElement>('.x2')!;
+  const mprog = root.querySelector<HTMLDivElement>('.mprog')!;
+  let lastMprog = '';
   let lastVig = '';
   const meter = root.querySelector<HTMLDivElement>('.meter')!;
   const fill = root.querySelector<HTMLDivElement>('.meter .fill')!;
@@ -81,7 +88,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
           eggsEl.classList.add('bump');
         }
         lastEggs = s.runStats.eggs;
-        eggsEl.textContent = `🥚 ${lastEggs}`;
+        eggsEl.firstChild!.textContent = `🥚 ${lastEggs}`;
       }
       eggsEl.hidden = s.eggs.length === 0;
       const prog = 'distance' in s ? progress(s) : freeProgress(s);
@@ -121,6 +128,18 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       timer.hidden = sec === null;
       timer.textContent = t.replace('!', '');
       timer.classList.toggle('low', t.endsWith('!'));
+    },
+    pop(text) {
+      x2.textContent = text;
+      x2.classList.remove('show');
+      void x2.offsetWidth;
+      x2.classList.add('show');
+    },
+    setMissions(text) {
+      if (text === lastMprog) return;
+      lastMprog = text ?? '';
+      mprog.hidden = text === null;
+      mprog.textContent = text ?? '';
     },
     setFps(v) {
       fps.textContent = v === null ? '' : `${v} fps`;

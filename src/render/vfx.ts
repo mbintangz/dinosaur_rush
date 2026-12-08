@@ -101,7 +101,7 @@ void main() {
 
 export interface Vfx {
   /** Rintangan pecah: serpihan + debu (toon: bintang kartun). */
-  burst(x: number, y: number, z: number): void;
+  burst(x: number, y: number, z: number, n?: number): void;
   /** Ambil telur: kilau emas kecil. */
   egg(x: number, y: number, z: number): void;
   /** Satu telapak napak. */
@@ -192,14 +192,14 @@ export function createVfx(scene: THREE.Scene, theme: Theme): Vfx {
   return {
     mesh,
     pool,
-    burst(x, y, z) {
+    burst(x, y, z, count) {
       if (toon()) {
         for (let i = 0; i < 12; i++) {
           const a = (i / 12) * Math.PI * 2;
           spawn({ x, y: y + 0.6, z, vx: Math.cos(a) * 3, vy: 3 + Math.sin(a) * 2.5, vz: -Math.abs(Math.sin(a)) * 1.5, life: 0.5, size: 0.45, size1: 0.3, color: STARS[i % STARS.length], gravity: 9, shape: SHAPE.star, rot: a });
         }
       } else {
-        const n = 6 + Math.floor(Math.random() * 5);
+        const n = count ?? 6 + Math.floor(Math.random() * 5);
         for (let i = 0; i < n; i++) {
           const a = rnd(0, Math.PI * 2);
           spawn({ x: x + rnd(-0.3, 0.3), y: y + rnd(0.3, 0.9), z, vx: Math.cos(a) * rnd(1.5, 3.2), vy: rnd(3, 5.5), vz: -Math.abs(Math.sin(a)) * rnd(0.5, 2), life: 0.75, size: rnd(0.2, 0.34), color: ROCK[themeId], gravity: 14, shape: SHAPE.shard, rot: a, spin: rnd(-9, 9), floor: true });

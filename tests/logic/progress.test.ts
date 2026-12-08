@@ -114,7 +114,7 @@ test('old S5 save without settings loads with defaults', () => {
       }),
     }),
   );
-  expect(s.settings).toEqual({ music: true, sfx: true, quality: 'auto' });
+  expect(s.settings).toEqual({ music: true, sfx: true, quality: 'auto', reduceMotion: false, leftHanded: false });
 });
 
 test('settings round-trip and keep stars', () => {
@@ -123,6 +123,24 @@ test('settings round-trip and keep stars', () => {
   s = { ...s, settings: { music: false, sfx: true, quality: 'auto', tier: 'mid' } };
   writeSave(kv, s);
   const back = loadSave(kv);
-  expect(back.settings).toEqual({ music: false, sfx: true, quality: 'auto', tier: 'mid' });
+  expect(back.settings).toEqual({ music: false, sfx: true, quality: 'auto', tier: 'mid', reduceMotion: false, leftHanded: false });
   expect(back.stars.land[0]).toBe(true);
+});
+
+test('S13: setting kidal/kurangi goyang aman kalau bukan boolean, round-trip', () => {
+  const kv = memKV({
+    'dr.save.v1': JSON.stringify({ version: 1, stars: { land: [true, true, true, true, true] }, settings: { reduceMotion: 'ya', leftHanded: 1 } }),
+  });
+  const s = loadSave(kv);
+  expect(s.settings.reduceMotion).toBe(false);
+  expect(s.settings.leftHanded).toBe(false);
+  writeSave(kv, { ...s, settings: { ...s.settings, leftHanded: true, reduceMotion: true } });
+  const back = loadSave(kv);
+  expect(back.settings.leftHanded).toBe(true);
+  expect(back.settings.reduceMotion).toBe(true);
+});
+
+test('S13: save lama dengan bintang useDino (slot 5) tetap kehitung', () => {
+  const s = loadSave(memKV({ 'dr.save.v1': JSON.stringify({ version: 1, stars: { land: [true, true, true, true, true] } }) }));
+  expect(totalStars(s)).toBe(5);
 });
