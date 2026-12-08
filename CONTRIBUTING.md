@@ -64,17 +64,17 @@ Catatan penting:
 
 ## Aturan kode
 
-- **`src/logic/` harus murni.** Nggak boleh import `three`, nggak boleh pakai `window` atau `document`. ESLint bakal nolak kalau dilanggar. Semua aturan game (gerak, tabrakan, nyawa, finish) ada di sini dan **wajib ada unit test-nya** di `tests/logic/`.
-- **Render cuma baca state.** `src/render/` dan `src/ui/` nggak boleh ngubah `GameState`.
-- **Input jadi `Command`.** Gestur dan keyboard diterjemahkan di `src/input/gestures.ts` (yang ini dites), DOM-nya di `src/input/input.ts`.
-- **Angka tuning** (kecepatan, durasi lompat, nyawa, dll.) taruh di `src/logic/config.ts`, jangan disebar sebagai angka ajaib.
+- **`src/logic/` harus murni.** Nggak boleh import `three`, nggak boleh pakai `window` atau `document`. ESLint bakal nolak kalau dilanggar. Semua aturan game (gerak, tabrakan, nyawa, finish, timer) ada di sini (`src/logic/free/` buat mode bebas) dan **wajib ada unit test-nya** di `tests/logic/`.
+- **Render cuma baca state.** `src/render/` dan `src/ui/` nggak boleh ngubah state game (`FreeGame`).
+- **Input jadi aksi.** Joystick mengambang, flick lompat/sliding, dan keyboard diterjemahkan jadi `ax` + `FreeAction` ('jump' | 'slide' | 'ba' | 'sa') di `src/input/analog.ts`. Bagian logikanya (`createAnalogTracker`) murni dan dites di `tests/input/analog.test.ts`, sisanya (tombol BA/SA, event DOM) ada di file yang sama.
+- **Angka tuning** (kecepatan, lebar jalur, kepadatan wave, ukuran rintangan, dll.) taruh di `src/logic/free/config.ts` (mode bebas) dan `src/logic/config.ts` (nyawa, lompat, hitung mundur), jangan disebar sebagai angka ajaib.
 - **Fitur baru pakai TDD:** tulis test yang gagal dulu, baru implementasi.
 - Pakai TypeScript strict. Jangan `any` kalau bisa dihindari.
 
 ## Prinsip desain yang wajib dijaga
 
 Ini dari [dokumen desain v1](docs/superpowers/specs/2026-12-06-dinosaur-rush-design.md). PR yang melanggar bakal diminta revisi:
-- Bisa dimainkan **satu jempol**, nggak butuh gerakan presisi yang susah buat anak 5 tahun.
+- Bisa dimainkan **satu jempol** (joystick + 2 tombol di layar, ada mode kidal), dan ada opsi **Gerak minim** buat yang peka goyangan layar. Target pemain sekarang orang dewasa di kendaraan umum, anak-anak bukan fokus utama lagi.
 - **Bisa dipahami tanpa suara** (pakai visual + getaran).
 - **Nggak ada darah / kekerasan realistis.** Yang bisa diserang cuma benda, bukan makhluk hidup.
 - **Original.** Game lain cuma referensi genre, jangan meniru tampilan, aset, atau karakternya.
