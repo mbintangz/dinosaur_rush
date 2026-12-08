@@ -36,9 +36,9 @@ export interface Decor {
 /** Warna air per strip (Byakuya, S15): lumpur & rawa lebih gelap + spec ×0.5 biar nggak kayak kaca. */
 const WATER: Record<Theme['strip'], (theme: Theme) => Omit<WaterOpts, 'tier'>> = {
   river: (th) => ({ shallow: 0x5fc0c8, deep: 0x1f6a86, foam: 0xf2f6f2, sky: th.sky }),
-  mud: () => ({ shallow: 0xa07a4c, deep: 0x5b3b22, foam: 0xd8c4a0, sky: new THREE.Color(0xf6c98a).multiplyScalar(0.6), spec: 0.45 }),
+  mud: () => ({ shallow: 0xa07a4c, deep: 0x5b3b22, foam: 0xd8c4a0, sky: new THREE.Color(0xf6c98a).multiplyScalar(0.6), spec: 0.45, foamStrength: 0.6 }),
   // dalam = stripColor rawa (0x2f3a30, PR 71)
-  swamp: (th) => ({ shallow: 0x6b6a45, deep: th.stripColor, foam: 0xb9c08a, sky: new THREE.Color(0x8fc7a0).multiplyScalar(0.5), spec: 0.45 }),
+  swamp: (th) => ({ shallow: 0x6b6a45, deep: th.stripColor, foam: 0xb9c08a, sky: new THREE.Color(0x8fc7a0).multiplyScalar(0.5), spec: 0.45, foamStrength: 0.6 }),
 };
 
 function pickType(types: readonly DecorType[], r: number): number {

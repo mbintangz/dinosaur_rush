@@ -64,6 +64,10 @@ export interface FreeSceneView {
   /** Rintangan pecah: bongkahan + 4 puff debu + trauma 0.2. */
   breakAt(s: FreeGame, obstacleId: number): void;
   eggAt(x: number, z: number, playerZ: number): void;
+  /** Titik peta (x, y, z) → piksel layar (buat koin terbang ke counter). */
+  toScreen(x: number, y: number, z: number, playerZ: number): { x: number; y: number };
+  /** Set telur lengkap (x2): ring emas besar + bintang/serpih di dino. */
+  setBurst(s: FreeGame): void;
   setTier(t: Tier): void;
   assetsReady(): void;
   memory(): { geometries: number; textures: number; calls: number; triangles: number; programs: number };
@@ -209,6 +213,14 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
     },
     eggAt(x, z, playerZ) {
       fx.egg(x, 0.6, -(z - playerZ));
+    },
+    toScreen(x, y, z, playerZ) {
+      const v = new THREE.Vector3(x, y, -(z - playerZ)).project(camera);
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+    },
+    setBurst(s) {
+      fx.setBurst(s.player.x, 1, 0);
     },
     setDino(id, force = false) {
       if (id === dinoId && !force) return;

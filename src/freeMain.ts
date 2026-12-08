@@ -38,6 +38,7 @@ import type { ThemeId } from './render/themes';
 import { createHud } from './ui/hud';
 import { nextQuality, QUALITY_LABEL, showHowTo } from './ui/howTo';
 import { createResults } from './ui/results';
+import { createCoinFly } from './ui/coinFly';
 import { createSelect } from './ui/select';
 import { createStageSelect } from './ui/stageSelect';
 import { createTutorialPrompt, type Gesture } from './ui/tutorialPrompt';
@@ -96,6 +97,12 @@ const stageSelect = createStageSelect(selectRoot, portraits);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const prompt = createTutorialPrompt(document.querySelector('#tprompt')!);
 const results = createResults(document.querySelector('#overlay')!);
+// koin terbang ke counter telur (S15 T3); counter naik pas koin sampai
+const coinFly = createCoinFly(document.body, () => {
+  const r = document.querySelector('#hud .eggs')?.getBoundingClientRect();
+  return r ? { x: r.left + 12, y: r.top + r.height / 2 } : { x: 24, y: 60 };
+});
+const wallSecs = () => performance.now() / 1000;
 const hud = createHud(document.querySelector('#hud')!, document.querySelector('#overlay')!, document.querySelector('#countdown')!, () => pause());
 const software = isSoftwareRenderer(glRendererName());
 {
@@ -106,6 +113,7 @@ const software = isSoftwareRenderer(glRendererName());
 const view = createFreeScene(canvas);
 const input = createAnalogInput(canvas, { leftHanded: save.settings.leftHanded === true });
 view.setReduceMotion(save.settings.reduceMotion === true);
+coinFly.setReduceMotion(save.settings.reduceMotion === true);
 const hitStop = createHitStop();
 /** Hit-stop pas pecah (S14): 45 ms. */
 const BREAK_STOP = 0.045;
@@ -165,7 +173,10 @@ function settingsToggles(): HTMLElement {
   row.append(
     mk('music', '🎵 Musik', '🔇 Musik', (v) => audio.setMusic(v)),
     mk('sfx', '🔊 Suara', '🔇 Suara', (v) => audio.setSfx(v)),
-    mk('reduceMotion', '🫨 Gerak minim: on', '🫨 Gerak minim: off', (v) => view.setReduceMotion(v)),
+    mk('reduceMotion', '🫨 Gerak minim: on', '🫨 Gerak minim: off', (v) => {
+      view.setReduceMotion(v);
+      coinFly.setReduceMotion(v);
+    }),
     mk('leftHanded', '🫲 Kidal: on', '🫲 Kidal: off', (v) => input.setLeftHanded(v)),
   );
   // Grafis Auto → Tinggi → Rendah, langsung kepake & diingat
@@ -219,6 +230,7 @@ function startRun() {
   const g = newGame();
   state = startFreeCountdown({ ...g, player: { ...g.player, meter: debugMeter || g.player.meter } });
   hitStop.reset();
+  coinFly.clear();
   prompt.hide();
   view.setDino(dino);
   view.setTheme(themeOf(stage));
@@ -300,6 +312,7 @@ function pauseExtra(): HTMLElement {
 function pause() {
   if (!started || (state.status !== 'running' && state.status !== 'countdown')) return;
   state = pauseFree(state);
+  coinFly.clear(); // counter sinkron paksa = runStats.eggs
   hud.showOverlay({
     title: 'Jeda',
     button: 'Lanjut',
@@ -338,9 +351,12 @@ function handle(e: FreeEvent) {
     vibrate(30);
   } else if (e.type === 'egg' && e.x !== undefined && e.z !== undefined) {
     view.eggAt(e.x, e.z, state.player.z);
+    coinFly.launch(view.toScreen(e.x, 0.6, e.z, state.player.z), wallSecs());
     vibrate(10);
   } else if (e.type === 'setComplete') {
     hud.pop('x2!');
+    hud.glow();
+    view.setBurst(state);
     audio.sfx('star');
     vibrate([15, 30, 15]);
   } else if (e.type === 'tutorialPrompt' && e.step !== undefined) {
@@ -372,6 +388,7 @@ function handle(e: FreeEvent) {
       onPress: () => {
         state = retryFreeWave(state);
         hitStop.reset();
+        coinFly.clear();
         view.reset(state);
         input.read();
         hud.hideOverlay();
@@ -411,6 +428,7 @@ function finishTutorial() {
 /** Tamat: nilai misi, simpan bintang terbaik (ambil ulang save dulu, tab lain mungkin udah nyimpen). */
 function finishStage(st: FreeStageId) {
   const r = freeResult(state);
+  coinFly.clear();
   audio.setDanger(false);
   hud.setVignette(0, 1);
   hud.setMissions(null);
@@ -485,6 +503,8 @@ function frame(now: number) {
   }
 
   view.update(state, started && state.status === 'running' ? stepDt * freeTimeScale(state) : 0);
+  coinFly.update(now / 1000);
+  hud.setPending(coinFly.pending);
   hud.update(state);
   hud.setTimer(started && state.stageId !== 'tutorial' ? state.timeLeft : null);
   input.setMeter(state.player.meter / SA_METER_MAX);

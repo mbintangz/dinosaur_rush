@@ -93,6 +93,9 @@
     #hud .col{display:flex;flex-direction:column;gap:2px}
     #hud .eggs{font:800 16px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
     #hud .eggs.bump{animation:bump .25s ease-out}
+    #hud .eggs.glow{animation:eggGlow .6s ease-out}
+    @keyframes eggGlow{0%{text-shadow:0 0 0 #ffd23f}35%{text-shadow:0 0 14px #ffd23f,0 0 4px #fff3b0}100%{text-shadow:0 1px 2px rgba(0,0,0,.6)}}
+    .coinfly{position:fixed;left:0;top:0;z-index:5;pointer-events:none;font-size:20px;will-change:transform;filter:drop-shadow(0 0 4px #ffd23f)}
     #hud .eggs .x2{margin-left:6px;color:#ffd23f;font:900 18px system-ui,sans-serif;-webkit-text-stroke:3px #7a3a00;paint-order:stroke fill;opacity:0;display:inline-block}
     #hud .eggs .x2.show{animation:bannerIn 1.2s ease-out both}
     #hud .mprog{font:700 12px system-ui,sans-serif;opacity:.9;white-space:nowrap}

@@ -52,6 +52,8 @@ export interface WaterOpts {
   spec?: number;
   /** Ukuran plane [lebar, dalam] (u): busa + dangkal dihitung dari jarak dunia ke tepi terdekat. */
   size?: [number, number];
+  /** Kuat busa 0..1, default 1 (lumpur/rawa 0.6). */
+  foamStrength?: number;
 }
 
 const VERT = /* glsl */ `
@@ -79,6 +81,7 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uSpec;
 uniform vec2 uSize;
+uniform float uFoamK;
 uniform float uTime;
 #if RIPPLES > 0
 uniform vec4 uRipples[RIPPLES];
@@ -89,7 +92,7 @@ void main() {
   // uv.x = melintang strip: 0/1 = tepi (dangkal + busa), 0.5 = tengah (dalam).
   vec2 dEdge = min(vUv, 1.0 - vUv) * uSize;
   float dmin = min(dEdge.x, dEdge.y);
-  float edge = 1.0 - smoothstep(0.0, 2.2, dmin);
+  float edge = 1.0 - smoothstep(0.0, 1.4, dmin);
   float depthK = smoothstep(0.0, 3.5, dmin); // 0 tepi, 1 tengah
   vec2 p = vWorld.xz;
   vec4 n1 = texture2D(uNoise, p * 0.09 + vec2(uTime * 0.020, uTime * 0.013));
@@ -121,7 +124,7 @@ void main() {
   vec3 col = mix(base, uSky, 0.15 + 0.55 * fres);
   float spec = pow(clamp(dot(reflect(-uSunDir, nrm), view), 0.0, 1.0), 120.0);
   col += uSunColor * spec * uSpec;
-  col = mix(col, uFoam, foam * 0.85);
+  col = mix(col, uFoam, foam * 0.85 * uFoamK);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -156,6 +159,7 @@ export function createWaterMaterial(o: WaterOpts): WaterMaterial {
       uSunDir: { value: new THREE.Vector3(0.4, 0.8, -0.45).normalize() },
       uSunColor: { value: new THREE.Color(0xfff2dc) },
       uSpec: { value: o.spec ?? 0.9 },
+      uFoamK: { value: o.foamStrength ?? 1 },
       uSize: { value: new THREE.Vector2(...(o.size ?? [80, 5])) },
       uTime: { value: 0 },
       uRipples: { value: Array.from({ length: Math.max(n, 1) }, () => new THREE.Vector4()) },
