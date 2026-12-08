@@ -131,7 +131,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts:
   const root = new THREE.Group();
   scene.add(root);
   const rnd = createRng(7);
-  const water = createWaterMaterial({ tier: opts.tier ?? 'high', ...WATER[theme.strip](theme) });
+  const water = createWaterMaterial({ tier: opts.tier ?? 'high', size: [80, STRIP_DEPTH], ...WATER[theme.strip](theme) });
 
   const slots: Slot[] = [];
   const counts = theme.decor.map(() => 0);

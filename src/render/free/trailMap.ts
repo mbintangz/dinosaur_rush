@@ -30,8 +30,8 @@ export function createTrailMap(scene: THREE.Scene, worldW = 18, worldD = 36, ahe
   let live = false;
 
   return {
-    stamp(x: number, z: number, kind: TrailKind, now: number): void {
-      stamp(t, x, z, kind, now);
+    stamp(x: number, z: number, kind: TrailKind, now: number, heading = 0, toes = false): void {
+      stamp(t, x, z, kind, now, heading, toes);
       dirty = true;
     },
     /** Tiap frame: geser area ikut dino, upload maks 20×/dtk. */

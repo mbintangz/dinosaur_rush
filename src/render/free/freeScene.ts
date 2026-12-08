@@ -359,7 +359,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
         const kind: TrailKind | null = ground === 'mud' ? 'mud' : ground === 'swamp' ? null : wetPrev > 0 && ground !== 'bridge' ? 'wet' : theme.id === 'dirt' && ground === 'ground' ? 'sand' : null;
         if (!trail || !kind) return;
         const side = leg % 2 ? -0.3 : 0.3;
-        trail.stamp(p.x + Math.cos(p.heading) * side, ref - Math.sin(p.heading) * side, kind, clock);
+        trail.stamp(p.x + Math.cos(p.heading) * side, ref - Math.sin(p.heading) * side, kind, clock, p.heading, dinoId === 'trex');
       };
       const weight = GAITS[dinoId].weight;
       // cipratan di strip basah + riak di shader air (koordinat peta, dikonversi tiap frame)
