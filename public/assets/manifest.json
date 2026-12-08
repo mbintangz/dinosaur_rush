@@ -14,7 +14,7 @@
     "sa",
     "hit"
    ],
-   "bytes": 374344
+   "bytes": 389600
   },
   {
    "file": "dino_stego.glb",
@@ -29,7 +29,7 @@
     "sa",
     "hit"
    ],
-   "bytes": 248296
+   "bytes": 263520
   },
   {
    "file": "dino_trex.glb",
@@ -44,7 +44,7 @@
     "sa",
     "hit"
    ],
-   "bytes": 255992
+   "bytes": 271252
   },
   {
    "file": "egg.glb",

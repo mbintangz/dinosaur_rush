@@ -79,12 +79,13 @@ export const PALETTE: Record<DinoId, Palette> = {
   stego: { back: 0x2f5f80, body: 0x4e8fb8, belly: 0xcfe3e8, accent: 0xe8a33c, accentTip: 0xf6d36b, stripes: false },
 };
 
-const FIXED = { claw: 0xeadcc0, dark: 0x1e1814, mouth: 0x6e2a26, sclera: 0xf7f3ea, iris: 0x2b1c12, glint: 0xffffff } as const;
+const FIXED = { bandage: 0xe8dcc0, claw: 0xeadcc0, dark: 0x1e1814, mouth: 0x6e2a26, sclera: 0xf7f3ea, iris: 0x2b1c12, glint: 0xffffff } as const;
 
-type Tint = 'skin' | 'limb' | 'belly' | 'accent' | 'claw' | 'dark' | 'mouth' | 'sclera' | 'iris' | 'glint';
+type Tint = 'skin' | 'limb' | 'belly' | 'accent' | 'bandage' | 'claw' | 'dark' | 'mouth' | 'sclera' | 'iris' | 'glint';
 type Bucket = 'body' | 'eye' | 'glint';
 const BUCKET: Record<Tint, Bucket> = {
   skin: 'body',
+  bandage: 'body',
   limb: 'body',
   belly: 'body',
   accent: 'body',
@@ -253,6 +254,92 @@ function onEllipsoid(c: V3, radii: V3, d: V3): { pos: V3; rot: V3 } {
   const n = new THREE.Vector3(u.x / radii[0], u.y / radii[1], u.z / radii[2]).normalize();
   const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n));
   return { pos, rot: [e.x, e.y, e.z] };
+}
+
+// ---------------------------------------------------------------------------
+// Perban (art book v0.3 §9): lilitan di kaki sakit + pangkal ekor, plester di dahi & punggung.
+// Dipasang di bone 'bandage*' (anak dari bone yang dibalut) lalu di-bake ke body yang sama: 0 draw call baru.
+// ---------------------------------------------------------------------------
+
+/** Prefix nama bone perban; semua di-skala bareng (0 = sembunyi). */
+export const BANDAGE = 'bandage';
+const RING_TUBE = 0.04;
+
+/** Vertex mesh anak langsung sebuah bone (koordinat lokal bone), opsional cuma tint tertentu. */
+function boneVerts(b: THREE.Object3D, tints?: readonly Tint[]): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (const c of b.children) {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh || !m.userData.tint || (tints && !tints.includes(m.userData.tint))) continue;
+    m.updateMatrix();
+    const pos = m.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrix));
+  }
+  return out;
+}
+
+/** Lilitan pas di irisan badan sepanjang sumbu (y kaki, z ekor) di koordinat `at`. */
+function wrap(owner: THREE.Object3D, axis: 'y' | 'z', ats: readonly number[], name: string): THREE.Bone {
+  const verts = boneVerts(owner);
+  const other = axis === 'y' ? (['x', 'z'] as const) : (['x', 'y'] as const);
+  const slices = ats.map((at) => {
+    const sl = verts.filter((v) => Math.abs(v[axis] - at) < 0.06);
+    const c = new THREE.Vector3();
+    sl.forEach((v) => c.add(v));
+    c.divideScalar(Math.max(1, sl.length));
+    c[axis] = at;
+    const r = sl.reduce((m, v) => Math.max(m, Math.hypot(v[other[0]] - c[other[0]], v[other[1]] - c[other[1]])), 0.1);
+    return { c, r: r * 1.02 + RING_TUBE * 0.5 };
+  });
+  const b = bone(owner, slices[0].c.x, slices[0].c.y, slices[0].c.z);
+  b.name = name;
+  for (const { c, r } of slices) {
+    const rot: V3 = axis === 'y' ? [Math.PI / 2, 0, 0] : [0, 0, 0];
+    part(b, new THREE.TorusGeometry(r, RING_TUBE, 3, 8), 'bandage', [c.x - slices[0].c.x, c.y - slices[0].c.y, c.z - slices[0].c.z], rot, [1, 1, 1], 0.95);
+  }
+  return b;
+}
+
+/** Plester silang di titik tertinggi permukaan (opsional digeser ke samping). */
+function plaster(owner: THREE.Object3D, name: string, side = 0): THREE.Bone {
+  const verts = boneVerts(owner, ['skin']);
+  const zc = verts.reduce((a, v) => a + v.z, 0) / Math.max(1, verts.length);
+  const near = side ? verts.filter((v) => Math.abs(v.x - side) < 0.08 && Math.abs(v.z - zc) < 0.25) : verts;
+  const top = (near.length ? near : verts).reduce((t, v) => (v.y > t.y ? v : t), new THREE.Vector3(0, -Infinity, 0));
+  const b = bone(owner, top.x, top.y + 0.01, top.z);
+  b.name = name;
+  for (const a of [0.6, -0.6]) part(b, new THREE.BoxGeometry(0.24, 0.025, 0.07), 'bandage', [0, 0, 0], [0, a, 0]);
+  return b;
+}
+
+/** Muncul / hilang perban dalam 0.2 dtk (bone scale 0 ↔ 1). Return skala sekarang. */
+export const BANDAGE_SECS = 0.2;
+const bandageState = new WeakMap<THREE.Object3D, { bones: THREE.Object3D[]; k: number }>();
+export function setBandaged(view: Pick<DinoView, 'group'>, on: boolean, dt: number): number {
+  let st = bandageState.get(view.group);
+  if (!st) {
+    const bones: THREE.Object3D[] = [];
+    view.group.traverse((o) => {
+      if (o.name.startsWith(BANDAGE)) bones.push(o);
+    });
+    bandageState.set(view.group, (st = { bones, k: 0 }));
+  }
+  st.k = Math.min(1, Math.max(0, st.k + ((on ? 1 : -1) * dt) / BANDAGE_SECS));
+  for (const b of st.bones) b.scale.setScalar(st.k);
+  return st.k;
+}
+
+function addBandages(r: Rig): THREE.Bone[] {
+  // kaki sakit = indeks gait HURT_LEG (0 = kanan / kanan-depan) → builder k = 0 ^ 1
+  const leg = r.legs[gaitLegIndex(0)];
+  const h = leg.position.y - 0.05;
+  const legB = wrap(leg, 'y', [-0.45 * h, -0.6 * h], `${BANDAGE}Leg`);
+  // ujung kain melambai
+  part(legB, new THREE.BoxGeometry(0.05, 0.16, 0.015), 'bandage', [0.12, -0.08, -0.12], [0.3, 0.6, 0.4]);
+  const tail = wrap(r.tail, 'z', [0.3], `${BANDAGE}Tail`);
+  const head = plaster(r.head, `${BANDAGE}Head`);
+  const back = plaster(r.rig, BANDAGE, 0.25);
+  return [legB, tail, head, back];
 }
 
 // ---------------------------------------------------------------------------
@@ -492,8 +579,11 @@ export function createDino(id: DinoId = 'bronto'): DinoView {
   const r = BUILD[id]();
   const { group, rig, head, legs, tail, jaw, ball, neckPivot } = r;
   nameGaitBones(r);
+  const bandages = addBandages(r);
   const bones = gaitBonesOf(group);
   const { mats } = bake(group, id);
+  // perban disembunyiin pakai bone scale 0 (sesudah bind), muncul di nyawa 1 lewat setBandaged
+  for (const b of bandages) b.scale.setScalar(0);
   const emissive = mats as SurfaceMaterial[];
   const headBase = head.position.clone();
   if (ball) ball.scale.setScalar(0);

@@ -17,6 +17,7 @@ import { createLighting } from '../lighting';
 import { addWound, clearWounds, setSurfaceOffset, setWounds, surface } from '../materials';
 import { TIERS, type Tier } from '../quality';
 import { blobTexture, buildFinish, makeDino, skinsFor } from '../scene';
+import { setBandaged } from '../dino';
 import { THEMES, type Theme, type ThemeId } from '../themes';
 import { createVfx } from '../vfx';
 import { groundAt } from '../vfxSim';
@@ -166,6 +167,8 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       flashT = HIT_FEEL.flash;
       trauma = addTrauma(trauma, HIT_FEEL.trauma, reduceMotion);
       fx.burst(p.x, 0.3, 0, HIT_FEEL.particles);
+      // perban muncul: puff kecil
+      if (p.hearts === 1) fx.land(p.x, 'ground');
       // luka di punggung atas, sisi yang kena (koordinat lokal badan, model ngadep −z) biar keliatan dari kamera atas
       const o = s.obstacles.find((q) => q.id === obstacleId);
       const side = o ? (o.x - p.x) * Math.cos(p.heading) - (o.z - p.z) * Math.sin(p.heading) : 0;
@@ -213,6 +216,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       // luka ikut nyawa sekarang (retry / stage baru = bersih)
       wounds = clearWounds();
       if (dino.body) setWounds(dino.body, wounds, clock);
+      setBandaged(dino, false, 1);
     },
     setTheme(id, force = false) {
       if (id === theme.id && !force) return;
@@ -305,6 +309,8 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
         if (landT !== null) landT += dt;
         dino.bones.rig.scale.y *= landingSquash(landT);
       }
+      // perban + pincang di nyawa 1 (pincang diurus gait lewat limp)
+      setBandaged(dino, p.hearts === 1, dt);
 
       // VFX: langkah, mendarat, jejak dash, percikan strip
       const ground = groundAt(ref, theme.stripEvery, theme.strip);

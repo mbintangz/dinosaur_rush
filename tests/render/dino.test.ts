@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
-import { createDino, PALETTE } from '../../src/render/dino';
+import { BANDAGE, createDino, PALETTE, setBandaged } from '../../src/render/dino';
 import { TRIANGLE_BUDGET } from '../../src/render/assetContract';
 import type { DinoId } from '../../src/logic/dinos';
 
@@ -46,5 +46,31 @@ describe('dino PR B (art bible v0.2)', () => {
       expect(lum(p.back)).toBeLessThan(lum(p.body));
       expect(lum(p.body)).toBeLessThan(lum(p.belly));
     }
+  });
+});
+
+describe('perban S14', () => {
+  test.each(IDS)('%s: bone bandage ada, skala awal 0, ≤ 6000 tris', (id) => {
+    const { v, tris } = stats(id);
+    const b = v.group.getObjectByName(BANDAGE);
+    expect(b).toBeDefined();
+    expect(b!.scale.x).toBe(0);
+    expect(tris).toBeLessThanOrEqual(6000);
+  });
+
+  test('setBandaged: 0.2 dtk → 1, lalu false → 0', () => {
+    const v = createDino('trex');
+    let k = 0;
+    for (let i = 0; i < 12; i++) k = setBandaged(v, true, 1 / 60);
+    expect(k).toBeCloseTo(1, 5);
+    expect(v.group.getObjectByName(BANDAGE)!.scale.x).toBeCloseTo(1, 5);
+    for (let i = 0; i < 12; i++) k = setBandaged(v, false, 1 / 60);
+    expect(k).toBe(0);
+  });
+
+  test.each(IDS)('%s: bone gait lengkap (rig, head, tail, kaki)', (id) => {
+    const b = createDino(id).bones!;
+    expect(b).not.toBeNull();
+    expect(b.legs.length).toBe(id === 'trex' ? 2 : 4);
   });
 });
