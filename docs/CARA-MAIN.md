@@ -270,7 +270,7 @@ Urutannya: Auto → Tinggi → Rendah → balik ke Auto. Cara mainnya sama persi
 Penasaran FPS HP-mu? Tambahin `?stats=1` di link, nanti muncul tulisan kecil: tingkat grafis · FPS · ms · draw call · ribu segitiga.
 
 **Yang kelihatan makin hidup (tingkat Tinggi/Menengah):**
-- 💧 Lewat rawa atau danau lumpur: air **beriak** dan **muncrat** tiap diinjek.
+- 💧 Lewat sungai atau rawa: air **beriak** dan **muncrat** tiap diinjek. Di danau lumpur cuma muncrat (lumpur nggak beriak).
 - 👣 Di pasir dan lumpur dino ninggalin **jejak kaki**, abis nyebrang air ada jejak basah sebentar.
 - 🥚 Telur dipungut = **percikan + loncat terbang ke counter**. Set 5 lengkap = ledakan **x2**.
 - 🌑 Dino dan rintangan punya **bayangan**, jadi gampang nebak jarak.
