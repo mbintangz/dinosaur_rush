@@ -46,7 +46,41 @@ export function isSoftwareRenderer(name: string | null | undefined): boolean {
 export const mood = {
   rimColor: { value: new THREE.Color(0xffffff) },
   rimStrength: { value: 0.18 },
+  /** Arah ke matahari (dunia, ternormalisasi) + warna cahaya buat partikel lit (debu, pasir, abu). */
+  sunDir: { value: new THREE.Vector3(4, 10, 3).normalize() },
+  sunLit: { value: new THREE.Color(0.75, 0.72, 0.66) },
+  ambLit: { value: new THREE.Color(0.5, 0.52, 0.55) },
 };
+
+/** Isi warna partikel lit dari mood wave (dipanggil lighting.applyMood). Pure terhadap input. */
+export function setParticleLight(sunDir: THREE.Vector3, sunColor: number, sunPower: number, fogColor: number, fill: number): void {
+  mood.sunDir.value.copy(sunDir).normalize();
+  mood.sunLit.value.setHex(sunColor).multiplyScalar(0.45 * sunPower);
+  mood.ambLit.value.setHex(fogColor).lerp(new THREE.Color(1, 1, 1), 0.6).multiplyScalar(0.6 * fill);
+}
+
+/**
+ * Partikel lit (riset VFX: debu ref 3). Normal bola palsu dari posisi di sprite (layar),
+ * diffuse wrap + forward scatter pas matahari di belakang partikel (debu nyala kena cahaya dari belakang).
+ * Vertex: set vSunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz).
+ */
+export const LIT_SPRITE_VERT = /* glsl */ `
+uniform vec3 uSunDir;
+varying vec3 vSunV;
+`;
+export const LIT_SPRITE_FRAG = /* glsl */ `
+uniform vec3 uSunLit;
+uniform vec3 uAmbLit;
+varying vec3 vSunV;
+vec3 litSprite(vec3 col, vec2 p) {
+  float r2 = clamp(dot(p, p), 0.0, 1.0);
+  vec3 n = vec3(p, sqrt(1.0 - r2));
+  float diff = clamp(dot(n, vSunV) * 0.6 + 0.4, 0.0, 1.0);
+  float back = pow(clamp(-vSunV.z, 0.0, 1.0), 2.0) * (1.0 - r2);
+  return col * (uAmbLit + uSunLit * (diff * 1.6 + back * 1.2));
+}
+`;
+export const litSpriteUniforms = () => ({ uSunDir: mood.sunDir, uSunLit: mood.sunLit, uAmbLit: mood.ambLit });
 
 let gradient: THREE.DataTexture | null = null;
 function toonGradient(): THREE.DataTexture {

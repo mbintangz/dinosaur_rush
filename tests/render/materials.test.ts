@@ -59,3 +59,16 @@ describe('luka (art book §9)', () => {
     expect(surface(0x888888, { pattern: 'stone' }).defines?.SURF_WOUND).toBeUndefined();
   });
 });
+
+describe('partikel lit (S15 Task 6)', () => {
+  it('setParticleLight: arah ternormalisasi, sore lebih hangat, wave gelap lebih redup', async () => {
+    const { mood, setParticleLight } = await import('../../src/render/materials');
+    setParticleLight(new THREE.Vector3(4, 10, 3), 0xffffff, 1, 0xcfefff, 1);
+    expect(mood.sunDir.value.length()).toBeCloseTo(1, 5);
+    const day = mood.sunLit.value.clone();
+    setParticleLight(new THREE.Vector3(4, 2, 3), 0xffb47a, 0.8, 0xe0a080, 0.7);
+    expect(mood.sunLit.value.b).toBeLessThan(day.b);
+    expect(mood.sunLit.value.r).toBeLessThan(day.r + 1e-6);
+    expect(mood.ambLit.value.g).toBeLessThan(0.6);
+  });
+});

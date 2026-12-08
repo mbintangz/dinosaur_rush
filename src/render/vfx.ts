@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Theme, ThemeId } from './themes';
-import { getLook } from './materials';
+import { getLook, LIT_SPRITE_FRAG, LIT_SPRITE_VERT, litSpriteUniforms } from './materials';
 import { ParticlePool, SHAPE, type Ground, type Spawn } from './vfxSim';
 
 // VFX debu + percikan (art direction Byakuya, 2026-12-07): satu pool, SATU draw call.
@@ -32,11 +32,15 @@ varying vec2 vUv;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vShape;
+varying vec2 vScr;
+${LIT_SPRITE_VERT}
 #include <fog_pars_vertex>
 void main() {
   vUv = position.xy;
   float cs = cos(iRot);
   float sn = sin(iRot);
+  vScr = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs) * 2.0;
+  vSunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
   vec2 r = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs) * iSize;
   vec4 mvPosition;
   if (iShape > 0.5 && iShape < 1.5) {
@@ -59,6 +63,8 @@ varying vec2 vUv;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vShape;
+varying vec2 vScr;
+${LIT_SPRITE_FRAG}
 #include <common>
 #include <fog_pars_fragment>
 void main() {
@@ -71,7 +77,11 @@ void main() {
     // puff lembut, pinggir bergelombang, atas sedikit lebih terang
     float edge = 0.86 + 0.06 * sin(ang * 5.0 + vColor.g * 31.0) + 0.04 * sin(ang * 9.0 + vColor.r * 17.0);
     a = 1.0 - smoothstep(edge * 0.3, edge, d);
+#ifdef LIT
+    col = litSprite(col, vScr);
+#else
     col *= 0.88 + 0.2 * clamp(p.y * 0.5 + 0.5, 0.0, 1.0);
+#endif
   } else if (vShape < 1.5) {
     // cincin riak
     a = smoothstep(0.62, 0.78, d) * (1.0 - smoothstep(0.84, 1.0, d));
@@ -143,7 +153,9 @@ export function createVfx(scene: THREE.Scene, theme: Theme): Vfx {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...litSpriteUniforms() },
+    // look toon tetap flat; real/lite: puff debu kena matahari per wave.
+    defines: getLook() === 'toon' ? {} : { LIT: '' },
     fog: true,
     transparent: true,
     depthWrite: false,

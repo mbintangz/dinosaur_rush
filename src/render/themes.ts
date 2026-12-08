@@ -118,7 +118,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     bounce: 0x6a7060,
     stripEvery: 100,
     strip: 'swamp',
-    stripColor: 0x4e6b3a,
+    stripColor: 0x2f3a30,
     skins: { block: S.buildForestBoulder, low: S.buildRottenLog, high: S.buildVineCurtain, rock: S.buildMushroomRocks },
     decor: [
       // konifer tinggi: 2 kerucut tumpuk
