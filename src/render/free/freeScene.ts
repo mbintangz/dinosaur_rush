@@ -13,7 +13,7 @@ import { createDanger } from '../danger';
 import { createDecor, type Decor } from '../decor';
 import type { DinoView } from '../dino';
 import { createEggView } from '../eggs';
-import { createLighting } from '../lighting';
+import { createLighting, SHADOW_HALF } from '../lighting';
 import { addWound, clearWounds, setSurfaceOffset, setWounds, surface } from '../materials';
 import { rungOf, rungSpec, TIERS, type Rung, type Tier } from '../quality';
 import { blobTexture, buildFinish, makeDino, skinsFor } from '../scene';
@@ -47,6 +47,8 @@ const BREAK_TRAUMA = 0.2;
 const BEHIND = 24;
 /** Di depan dino: sampai fog tebal (jarak kamera + 28 − mundurnya kamera). Hemat draw call. */
 const AHEAD = 45;
+/** Pusat frustum bayangan di depan dino (u). */
+const SHADOW_AHEAD = 6;
 const GRASS = 240;
 
 export interface FreeSceneView {
@@ -189,6 +191,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       if ((o as THREE.Mesh).isMesh) o.castShadow = on;
     });
     obstacles.setCast(on && size === 1024);
+    obstacles.setBlob(!lit ? 'off' : size === 1024 && on ? 'outside' : size === 512 && on ? 'all' : 'off');
     blob.visible = lit && !on;
   };
 
@@ -467,8 +470,12 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       finish.position.set(s.map.centerX(len), 0, -(len - ref));
       finish.visible = s.status !== 'finished' && len - ref < 80;
 
+      // frustum bayangan: pusat 6 u di depan dino (Byakuya), dipasang sebelum sync buat blob rintangan
+      const sx = p.x + Math.sin(p.heading) * SHADOW_AHEAD;
+      const sz = -Math.cos(p.heading) * SHADOW_AHEAD;
+      lighting.follow(sx, sz);
+      obstacles.setShade(sx, sz, SHADOW_HALF);
       obstacles.sync(s.obstacles, ref, s.brokenIds);
-      lighting.follow(p.x, 0);
       eggView.sync(s.eggs, s.collected, ref, clock);
 
       // kamera 3/4 tinggi (koordinat logic → render: z dibalik, relatif ke ref)

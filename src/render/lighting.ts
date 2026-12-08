@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+
+/** Setengah sisi frustum bayangan (u). */
+export const SHADOW_HALF = 14;
 import { createEnv, createSkyDome, type SkyDef } from './env';
 import { getLook, mood as moodUniforms, setParticleLight } from './materials';
 import { moodAt, stepLevel, WAVES, type Mood } from './mood';
@@ -38,20 +41,20 @@ export function createLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   sun.position.set(...SUN_DIR);
   scene.add(sun);
   scene.add(sun.target);
-  // bayangan asli (art book §3): frustum 14×20 u ikut dino, PCF soft
+  // bayangan asli (art book §3): frustum 28×28 u (~36 px/u di 1024), pusat 6 u di depan dino, PCF soft
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const cam = sun.shadow.camera;
-  cam.left = -7;
-  cam.right = 7;
-  cam.top = 10;
-  cam.bottom = -10;
+  cam.left = -SHADOW_HALF;
+  cam.right = SHADOW_HALF;
+  cam.top = SHADOW_HALF;
+  cam.bottom = -SHADOW_HALF;
   cam.near = 0.5;
-  cam.far = 40;
+  cam.far = 60;
   sun.shadow.normalBias = 0.02;
   sun.shadow.intensity = 0.6;
   let shadowSize = 0;
   const followAt = new THREE.Vector3();
-  const sunOffset = new THREE.Vector3(...SUN_DIR);
+  const sunOffset = new THREE.Vector3(...SUN_DIR).setLength(25);
   const skyDome = createSkyDome();
   skyDome.mesh.visible = lit;
   scene.add(skyDome.mesh);
@@ -78,7 +81,8 @@ export function createLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     sun.color.setHex(m.sunColor);
     sun.intensity = SUN * m.sun;
     const e = THREE.MathUtils.degToRad(m.sunElev);
-    sunOffset.set(SUN_DIR[0], Math.tan(e) * 5, SUN_DIR[2]);
+    // panjang 25 u: frustum ±14 u + matahari rendah (15°) tetap di depan near plane
+    sunOffset.set(SUN_DIR[0], Math.tan(e) * 5, SUN_DIR[2]).setLength(25);
     sun.position.copy(followAt).add(sunOffset);
     hemi.intensity = HEMI * m.fill;
     scene.environmentIntensity = 0.75 * m.fill;
