@@ -106,6 +106,8 @@ const view = createFreeScene(canvas);
 const input = createAnalogInput(canvas, { leftHanded: save.settings.leftHanded === true });
 view.setReduceMotion(save.settings.reduceMotion === true);
 const hitStop = createHitStop();
+/** Hit-stop pas pecah (S14): 45 ms. */
+const BREAK_STOP = 0.045;
 if (params.get('debug') === '1') (window as unknown as { drFree: unknown }).drFree = { view, get state() { return state; } };
 
 const audio = createAudio(save.settings);
@@ -316,8 +318,9 @@ function handle(e: FreeEvent) {
     view.hit(state, e.obstacleId);
     hitStop.trigger(HIT_FEEL.stop);
     vibrate(HIT_FEEL.vibrateMs);
-  } else if (e.type === 'break' && e.x !== undefined && e.z !== undefined) {
-    view.breakAt(e.x, e.z, state.player.z);
+  } else if (e.type === 'break' && e.obstacleId !== undefined) {
+    view.breakAt(state, e.obstacleId);
+    hitStop.trigger(BREAK_STOP);
     vibrate(30);
   } else if (e.type === 'egg' && e.x !== undefined && e.z !== undefined) {
     view.eggAt(e.x, e.z, state.player.z);

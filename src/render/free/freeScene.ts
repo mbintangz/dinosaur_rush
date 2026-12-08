@@ -25,6 +25,7 @@ import { createGait, GAITS } from '../gait';
 import { applyGait, landingSquash } from './gaitRig';
 import { buildCorridor } from './corridor';
 import { createObstacleInstances } from './obstacleInstances';
+import { createDebris } from './debris';
 import { cameraPose, RIG, type Pose } from './cameraRig';
 
 /** Titik lecet per dino: punggung atas (kamera di atas), object-space badan. z = titik tengah sepanjang punggung. */
@@ -36,6 +37,7 @@ const WOUND_AT: Record<DinoId, { x: number; y: number; z: number }> = {
 /** Geser z luka ke-i sepanjang punggung (biar nggak numpuk). */
 const WOUND_DZ = [0, 0.45, -0.35, 0.8];
 const WOUND_R = 0.6;
+const BREAK_TRAUMA = 0.2;
 
 /** Kamera tinggi → tanah di belakang dino masih kelihatan sampai ±20 u. */
 const BEHIND = 24;
@@ -55,7 +57,8 @@ export interface FreeSceneView {
   hit(s: FreeGame, obstacleId?: number): void;
   /** reduceMotion: trauma ×0.4 (maks 0.6). */
   setReduceMotion(on: boolean): void;
-  breakAt(x: number, z: number, playerZ: number): void;
+  /** Rintangan pecah: bongkahan + 4 puff debu + trauma 0.2. */
+  breakAt(s: FreeGame, obstacleId: number): void;
   eggAt(x: number, z: number, playerZ: number): void;
   setTier(t: Tier): void;
   assetsReady(): void;
@@ -103,6 +106,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
 
   let obstacles = createObstacleInstances(scene, skinsFor(theme), BEHIND, AHEAD);
   const fx = createVfx(scene, theme);
+  const debris = createDebris(scene, tier, theme.id);
   const eggView = createEggView(scene, BEHIND);
   lighting.apply();
   const ambient = createAmbient(scene);
@@ -182,9 +186,18 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
     setReduceMotion(on) {
       reduceMotion = on;
     },
-    breakAt(x, z, playerZ) {
-      fx.burst(x, 0, -(z - playerZ));
-      trauma = addTrauma(trauma, 0.12, reduceMotion);
+    breakAt(s, obstacleId) {
+      const p = s.player;
+      const o = s.obstacles.find((q) => q.id === obstacleId);
+      if (!o) return;
+      fx.burst(o.x, 0, -(o.z - p.z), 0, 4);
+      trauma = addTrauma(trauma, BREAK_TRAUMA, reduceMotion);
+      // lempar searah dino → rintangan (SA putar Stego nyebar ke segala arah), fallback arah hadap
+      const dx = o.x - p.x;
+      const dz = o.z - p.z;
+      const far = Math.hypot(dx, dz) > 0.3;
+      const dir = far ? { x: dx, y: 0, z: dz } : { x: Math.sin(p.heading), y: 0, z: Math.cos(p.heading) };
+      debris.spawn(o.kind, o.x, o.z, dir, obstacleId * 7919);
     },
     eggAt(x, z, playerZ) {
       fx.egg(x, 0.6, -(z - playerZ));
@@ -211,6 +224,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       lastHeading = s.player.heading;
       landT = null;
       fx.clear();
+      debris.clear();
       lighting.snap(s.wave);
       danger.snap(s.wave === 2 && !s.tutorial ? 1 : 0);
       // luka ikut nyawa sekarang (retry / stage baru = bersih)
@@ -230,6 +244,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       lighting.apply();
       ambient.setTheme(theme.id);
       fx.setTheme(theme);
+      debris.setTheme(theme.id);
       danger.setBase(theme.sky, theme.fog);
       rebuildCorridor();
     },
@@ -242,6 +257,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       ambient.setDensity(DENSITY[t]);
       danger.setMaxMeteors(spec.meteors);
       fx.setLimit(spec.vfx);
+      debris.setTier(t);
       if (spec.decor !== prev) {
         decor.dispose();
         decor = createDecor(scene, theme, spec.decor, decorOpts);
@@ -341,6 +357,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       const worldSpeed = dt > 0 ? (ref - lastRef) / dt : 0;
       lastRef = ref;
       fx.update(dt, worldSpeed);
+      debris.update(dt, ref);
       lighting.step(s.wave, dt);
       danger.setLevel(s.wave === 2 && !s.tutorial ? 1 : 0);
       danger.update(dt);
