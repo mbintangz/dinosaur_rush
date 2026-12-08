@@ -1,7 +1,7 @@
 import type { FreeAction } from './mover';
 
 /** Feedback kena (S13). */
-export const HIT_FEEL = { stop: 0.06, flash: 0.08, particles: 6, trauma: 0.35, vibrateMs: 80, reduceTrauma: 0.4, reduceTraumaMax: 0.6 } as const;
+export const HIT_FEEL = { stop: 0.06, flash: 0.08, particles: 6, trauma: 0.35, vibrateMs: 80, reduceTrauma: 0.4, reduceTraumaMax: 0.6, traumaMax: 0.6 } as const;
 
 /**
  * Hit-stop: logika + render ditahan `secs`. Aksi yang masuk selama ditahan disimpan,
@@ -35,8 +35,8 @@ export function createHitStop() {
   };
 }
 
-/** Trauma kamera per kena; reduceMotion = ×0.4, maks 0.6. */
+/** Trauma kamera per kena; maks 0.6 (art book: pemain di transport), reduceMotion = ×0.4. */
 export function addTrauma(cur: number, add: number, reduceMotion: boolean): number {
   if (reduceMotion) return Math.min(HIT_FEEL.reduceTraumaMax, cur + add * HIT_FEEL.reduceTrauma);
-  return Math.min(1, cur + add);
+  return Math.min(HIT_FEEL.traumaMax, cur + add);
 }

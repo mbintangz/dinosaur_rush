@@ -263,7 +263,9 @@ function onEllipsoid(c: V3, radii: V3, d: V3): { pos: V3; rot: V3 } {
 
 /** Prefix nama bone perban; semua di-skala bareng (0 = sembunyi). */
 export const BANDAGE = 'bandage';
-const RING_TUBE = 0.04;
+const RING_TUBE = 0.07;
+/** Pita ~0.18u: tabung 0.07 dipipihin melebar di sumbu lilitan. */
+const RING_WIDE = 1.3;
 
 /** Vertex mesh anak langsung sebuah bone (koordinat lokal bone), opsional cuma tint tertentu. */
 function boneVerts(b: THREE.Object3D, tints?: readonly Tint[]): THREE.Vector3[] {
@@ -295,20 +297,20 @@ function wrap(owner: THREE.Object3D, axis: 'y' | 'z', ats: readonly number[], na
   b.name = name;
   for (const { c, r } of slices) {
     const rot: V3 = axis === 'y' ? [Math.PI / 2, 0, 0] : [0, 0, 0];
-    part(b, new THREE.TorusGeometry(r, RING_TUBE, 3, 8), 'bandage', [c.x - slices[0].c.x, c.y - slices[0].c.y, c.z - slices[0].c.z], rot, [1, 1, 1], 0.95);
+    part(b, new THREE.TorusGeometry(r, RING_TUBE, 3, 8), 'bandage', [c.x - slices[0].c.x, c.y - slices[0].c.y, c.z - slices[0].c.z], rot, [1, 1, RING_WIDE], 0.95);
   }
   return b;
 }
 
 /** Plester silang di titik tertinggi permukaan (opsional digeser ke samping). */
-function plaster(owner: THREE.Object3D, name: string, side = 0): THREE.Bone {
+function plaster(owner: THREE.Object3D, name: string, side = 0, size = 1): THREE.Bone {
   const verts = boneVerts(owner, ['skin']);
   const zc = verts.reduce((a, v) => a + v.z, 0) / Math.max(1, verts.length);
   const near = side ? verts.filter((v) => Math.abs(v.x - side) < 0.08 && Math.abs(v.z - zc) < 0.25) : verts;
   const top = (near.length ? near : verts).reduce((t, v) => (v.y > t.y ? v : t), new THREE.Vector3(0, -Infinity, 0));
   const b = bone(owner, top.x, top.y + 0.01, top.z);
   b.name = name;
-  for (const a of [0.6, -0.6]) part(b, new THREE.BoxGeometry(0.24, 0.025, 0.07), 'bandage', [0, 0, 0], [0, a, 0]);
+  for (const a of [0.6, -0.6]) part(b, new THREE.BoxGeometry(0.24 * size, 0.025, 0.07 * size), 'bandage', [0, 0, 0], [0, a, 0]);
   return b;
 }
 
@@ -333,12 +335,11 @@ function addBandages(r: Rig): THREE.Bone[] {
   // kaki sakit = indeks gait HURT_LEG (0 = kanan / kanan-depan) → builder k = 0 ^ 1
   const leg = r.legs[gaitLegIndex(0)];
   const h = leg.position.y - 0.05;
-  const legB = wrap(leg, 'y', [-0.45 * h, -0.6 * h], `${BANDAGE}Leg`);
-  // ujung kain melambai
-  part(legB, new THREE.BoxGeometry(0.05, 0.16, 0.015), 'bandage', [0.12, -0.08, -0.12], [0.3, 0.6, 0.4]);
+  // paha/bahu atas (kebaca dari kamera atas) + bawah; tiap pita 2 lilitan (garis tengah lebih gelap waktu bake)
+  const legB = wrap(leg, 'y', [-0.15 * h, -0.55 * h], `${BANDAGE}Leg`);
   const tail = wrap(r.tail, 'z', [0.3], `${BANDAGE}Tail`);
   const head = plaster(r.head, `${BANDAGE}Head`);
-  const back = plaster(r.rig, BANDAGE, 0.25);
+  const back = plaster(r.rig, BANDAGE, 0.25, 1.5);
   return [legB, tail, head, back];
 }
 
@@ -349,6 +350,12 @@ function addBandages(r: Rig): THREE.Bone[] {
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
+};
+
+/** 0..1 acak deterministik dari posisi. */
+const hash3 = (x: number, y: number, z: number): number => {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
 };
 
 function bake(group: THREE.Group, id: DinoId): { meshes: THREE.SkinnedMesh[]; mats: THREE.Material[] } {
@@ -399,7 +406,12 @@ function bake(group: THREE.Group, id: DinoId): { meshes: THREE.SkinnedMesh[]; ma
         if (pal.stripes && n.y + n.z > 0.2 && Math.sin((p.z * 0.8 - p.y * 0.6) * 9) > 0.35) c.lerp(stripeDark, 0.7 * smooth(0.2, 0.7, n.y + n.z));
       } else if (tint === 'limb') c.copy(col.body).lerp(col.back, smooth(0.2, 0.95, n.y));
       else if (tint === 'belly') c.copy(col.belly);
-      else if (tint === 'accent') c.copy(col.accent).lerp(col.accentTip, smooth(0.55, 1, (localY.getY(i) - y0) / Math.max(1e-6, y1 - y0)));
+      else if (tint === 'bandage') {
+        // kain krem kusam: kotor acak per vertex + garis antar-lilitan (tengah pita, z lokal ≈ 0) lebih gelap
+        const dirt = 0.82 + 0.18 * hash3(p.x, p.y, p.z);
+        const seam = Math.abs(localY.getZ(i)) < 0.01 && m.geometry.type === 'TorusGeometry' ? 0.8 : 1;
+        c.copy(fixed.bandage).multiplyScalar(dirt * seam);
+      } else if (tint === 'accent') c.copy(col.accent).lerp(col.accentTip, smooth(0.55, 1, (localY.getY(i) - y0) / Math.max(1e-6, y1 - y0)));
       else c.copy(fixed[tint]);
       if (tint !== 'glint' && tint !== 'sclera' && tint !== 'iris') {
         // AO murah: makin dekat tanah makin gelap, permukaan yang menghadap bawah agak gelap

@@ -21,23 +21,30 @@ const COLORS: Record<ThemeId, { stone: number; wood: number }> = {
   forest: { stone: 0x6f7468, wood: 0x5e4128 },
 };
 
+interface Piece {
+  pos: Float32Array;
+  nrm: Float32Array;
+  col: Float32Array;
+  center: Vec3;
+}
+
 interface Batch {
-  mesh: THREE.BatchedMesh;
-  /** geoId[kindIndex][piece] */
-  geo: number[][];
-  centers: Vec3[][];
-  ids: number[];
+  mesh: THREE.Mesh;
+  /** pieces[kindIndex][piece] */
+  pieces: Piece[][];
 }
 
 /**
- * Bongkahan pecah: 1 BatchedMesh per bahan (batu, kayu) = maks 2 draw call.
- * BatchedMesh (bukan InstancedMesh) biar tiap potongan Voronoi beda bentuk tapi tetap 1 draw call.
+ * Bongkahan pecah: 1 Mesh dinamis per bahan (batu, kayu) = maks 2 draw call di semua device.
+ * Vertex tiap potongan ditransform di CPU per frame (≤ ~4k vertex). Bukan BatchedMesh: tanpa
+ * WEBGL_multi_draw (Safari iOS) three jatuh ke 1 draw call per potongan.
  */
 export function createDebris(scene: THREE.Scene, tier: Tier, themeId: ThemeId) {
   let sim = createDebrisSim(DEBRIS_MAX[tier]);
   let batches: Record<'stone' | 'wood', Batch> | null = null;
   let curTier = tier;
   const m4 = new THREE.Matrix4();
+  const n3 = new THREE.Matrix3();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   const v = new THREE.Vector3();
@@ -47,36 +54,39 @@ export function createDebris(scene: THREE.Scene, tier: Tier, themeId: ThemeId) {
     dispose();
     const max = DEBRIS_MAX[curTier];
     const make = (wood: boolean): Batch => {
-      const geos = KINDS.map((k, i) => (isWood(k) === wood ? buildChunks(k, CHUNKS[curTier][k], 1000 + i) : []));
-      const centers = geos.map((gs) =>
-        gs.map((g) => {
-          g.computeBoundingBox();
-          const c = g.boundingBox!.getCenter(new THREE.Vector3());
-          g.translate(-c.x, -c.y, -c.z);
-          return { x: c.x, y: c.y, z: c.z };
-        }),
+      const pieces = KINDS.map((k, i) =>
+        isWood(k) !== wood
+          ? []
+          : buildChunks(k, CHUNKS[curTier][k], 1000 + i).map((g): Piece => {
+              g.computeBoundingBox();
+              const c = g.boundingBox!.getCenter(new THREE.Vector3());
+              g.translate(-c.x, -c.y, -c.z);
+              const p: Piece = {
+                pos: g.attributes.position.array as Float32Array,
+                nrm: g.attributes.normal.array as Float32Array,
+                col: g.attributes.color.array as Float32Array,
+                center: { x: c.x, y: c.y, z: c.z },
+              };
+              g.dispose();
+              return p;
+            }),
       );
-      let verts = 0;
-      for (const gs of geos) for (const g of gs) verts += g.attributes.position.count;
+      let most = 0;
+      for (const ps of pieces) for (const p of ps) most = Math.max(most, p.pos.length);
+      const g = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'color']) {
+        const a = new THREE.BufferAttribute(new Float32Array(most * max), 3);
+        a.setUsage(THREE.DynamicDrawUsage);
+        g.setAttribute(name, a);
+      }
+      g.setDrawRange(0, 0);
       const mat = surface(0xffffff, { pattern: wood ? 'bark' : 'stone', rough: 0.9, amp: 0.3 });
       mat.vertexColors = true;
-      const mesh = new THREE.BatchedMesh(max, Math.max(3, verts), undefined, mat);
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
+      const mesh = new THREE.Mesh(g, mat);
       mesh.frustumCulled = false;
-      mesh.perObjectFrustumCulled = false;
-      const geo = geos.map((gs) => gs.map((g) => mesh.addGeometry(g)));
-      for (const gs of geos) for (const g of gs) g.dispose();
-      const first = geo.flat()[0] ?? 0;
-      const ids: number[] = [];
-      for (let i = 0; i < max; i++) {
-        const id = mesh.addInstance(first);
-        mesh.setVisibleAt(id, false);
-        ids.push(id);
-      }
       mesh.visible = false;
       scene.add(mesh);
-      return { mesh, geo, centers, ids };
+      return { mesh, pieces };
     };
     batches = { stone: make(false), wood: make(true) };
     setTheme(themeId);
@@ -86,7 +96,7 @@ export function createDebris(scene: THREE.Scene, tier: Tier, themeId: ThemeId) {
     if (!batches) return;
     for (const b of Object.values(batches)) {
       scene.remove(b.mesh);
-      b.mesh.dispose();
+      b.mesh.geometry.dispose();
       (b.mesh.material as THREE.Material).dispose();
     }
     batches = null;
@@ -108,7 +118,7 @@ export function createDebris(scene: THREE.Scene, tier: Tier, themeId: ThemeId) {
       const k = KINDS.indexOf(kind);
       const b = isWood(kind) ? batches.wood : batches.stone;
       // logika z maju = render −z; potongan dibikin di ruang render, jadi z dibalik
-      const offs = b.centers[k].map((c) => ({ x: c.x * sx, y: c.y, z: -c.z }));
+      const offs = b.pieces[k].map(({ center: c }) => ({ x: c.x * sx, y: c.y, z: -c.z }));
       sim.spawn({ x, y: 0, z }, dir, offs.length, seed, k, offs);
     },
     /** dt game (berhenti pas pause / hit-stop). `ref` = z pemain. */
@@ -119,18 +129,41 @@ export function createDebris(scene: THREE.Scene, tier: Tier, themeId: ThemeId) {
       for (const d of sim.items) {
         const key = isWood(KINDS[d.set]) ? 'wood' : 'stone';
         const b = batches[key];
-        const id = b.ids[used[key]++];
-        if (id === undefined) continue;
-        b.mesh.setGeometryIdAt(id, b.geo[d.set][d.piece]);
+        const piece = b.pieces[d.set][d.piece];
+        const g = b.mesh.geometry;
+        const P = g.attributes.position.array as Float32Array;
+        const N = g.attributes.normal.array as Float32Array;
         const k = debrisScale(d);
         m4.compose(v.set(d.pos.x, d.pos.y, -(d.pos.z - ref)), q.setFromEuler(e.set(d.rot.x, d.rot.y, d.rot.z)), s.set(k, k, k));
-        b.mesh.setMatrixAt(id, m4);
-        b.mesh.setVisibleAt(id, true);
+        n3.setFromMatrix4(m4);
+        const me = m4.elements;
+        const ne = n3.elements;
+        const o = used[key];
+        for (let i = 0; i < piece.pos.length; i += 3) {
+          const x = piece.pos[i], y = piece.pos[i + 1], z = piece.pos[i + 2];
+          P[o + i] = me[0] * x + me[4] * y + me[8] * z + me[12];
+          P[o + i + 1] = me[1] * x + me[5] * y + me[9] * z + me[13];
+          P[o + i + 2] = me[2] * x + me[6] * y + me[10] * z + me[14];
+          // rotasi murni × skala seragam: normal cukup dirotasi, dinormalisasi ulang di shader
+          const nx = piece.nrm[i], ny = piece.nrm[i + 1], nz = piece.nrm[i + 2];
+          N[o + i] = ne[0] * nx + ne[3] * ny + ne[6] * nz;
+          N[o + i + 1] = ne[1] * nx + ne[4] * ny + ne[7] * nz;
+          N[o + i + 2] = ne[2] * nx + ne[5] * ny + ne[8] * nz;
+        }
+        (g.attributes.color.array as Float32Array).set(piece.col, o);
+        used[key] = o + piece.pos.length;
       }
       for (const key of ['stone', 'wood'] as const) {
-        const b = batches[key];
-        for (let i = used[key]; i < b.ids.length; i++) b.mesh.setVisibleAt(b.ids[i], false);
-        b.mesh.visible = used[key] > 0;
+        const g = batches[key].mesh.geometry;
+        const n = used[key];
+        g.setDrawRange(0, n / 3);
+        for (const name of ['position', 'normal', 'color']) {
+          const a = g.attributes[name] as THREE.BufferAttribute;
+          a.clearUpdateRanges();
+          a.addUpdateRange(0, n);
+          a.needsUpdate = n > 0;
+        }
+        batches[key].mesh.visible = n > 0;
       }
     },
     clear(): void {
