@@ -27,6 +27,8 @@ import { buildCorridor } from './corridor';
 import { createObstacleInstances } from './obstacleInstances';
 import { createDebris } from './debris';
 import { splashFor, toView } from './splash';
+import { createTrailMap, type TrailMap } from './trailMap';
+import { wetSteps, type TrailKind } from './trailSim';
 import { addRipple, createRipples, rippleSlots, updateWater } from '../water';
 import { cameraPose, RIG, type Pose } from './cameraRig';
 
@@ -110,6 +112,9 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   const fx = createVfx(scene, theme);
   const debris = createDebris(scene, tier, theme.id);
   let ripples = createRipples(rippleSlots(tier));
+  // jejak kaki (high/mid saja; low + software renderer nggak bikin plane)
+  let trail: TrailMap | null = TIERS[tier].trail ? createTrailMap(scene) : null;
+  let wetLeft = 0;
   const eggView = createEggView(scene, BEHIND);
   lighting.apply();
   const ambient = createAmbient(scene);
@@ -229,6 +234,8 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       fx.clear();
       debris.clear();
       ripples = createRipples(rippleSlots(tier));
+      trail?.clear();
+      wetLeft = 0;
       lighting.snap(s.wave);
       danger.snap(s.wave === 2 && !s.tutorial ? 1 : 0);
       // luka ikut nyawa sekarang (retry / stage baru = bersih)
@@ -263,6 +270,10 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       danger.setMaxMeteors(spec.meteors);
       fx.setLimit(spec.vfx);
       debris.setTier(t);
+      if (spec.trail !== !!trail) {
+        trail?.dispose();
+        trail = spec.trail ? createTrailMap(scene) : null;
+      }
       // jumlah slot riak = #define di shader air → material dibikin ulang
       if (spec.decor !== prev || rippleSlots(t) !== prevSlots) {
         decor.dispose();
@@ -341,6 +352,15 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       dustT -= dt;
       bridgeT -= dt;
       const wet = ground === 'mud' || ground === 'swamp';
+      // cap kaki di trail map: pasir (stage gurun), lumpur, atau kaki basah 4 langkah abis keluar air
+      const footprint = (leg: number) => {
+        const wetPrev = wetLeft;
+        wetLeft = wetSteps(wetLeft, ground);
+        const kind: TrailKind | null = ground === 'mud' ? 'mud' : ground === 'swamp' ? null : wetPrev > 0 && ground !== 'bridge' ? 'wet' : theme.id === 'dirt' && ground === 'ground' ? 'sand' : null;
+        if (!trail || !kind) return;
+        const side = leg % 2 ? -0.3 : 0.3;
+        trail.stamp(p.x + Math.cos(p.heading) * side, ref - Math.sin(p.heading) * side, kind, clock);
+      };
       const weight = GAITS[dinoId].weight;
       // cipratan di strip basah + riak di shader air (koordinat peta, dikonversi tiap frame)
       const splash = (landing: boolean, strength = weight) => {
@@ -361,6 +381,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
           dustT = wet ? 0.1 : 0.06;
         } else if (!dashing)
           for (const c of g.contacts) {
+            footprint(c.leg);
             if (wet) {
               splash(false, c.strength);
               continue;
@@ -379,6 +400,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
           bridgeT = 0.12;
         }
       }
+      trail?.update(dt, p.x, ref, clock);
       updateWater(
         decor.water,
         ripples.map((r) => ({ ...r, ...toView(r.x, r.z, ref) })),

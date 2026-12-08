@@ -11,12 +11,14 @@ export interface TierSpec {
   readonly puffs: number;
   /** Maks partikel VFX debu/percikan (1 draw call). */
   readonly vfx: number;
+  /** Trail map jejak kaki 256² (+1 draw call). */
+  readonly trail: boolean;
 }
 
 export const TIERS: Record<Tier, TierSpec> = {
-  high: { pixelRatioCap: 2, decor: 1, meteors: 8, puffs: 24, vfx: 128 },
-  mid: { pixelRatioCap: 1.5, decor: 1, meteors: 8, puffs: 24, vfx: 96 },
-  low: { pixelRatioCap: 1, decor: 0.5, meteors: 4, puffs: 12, vfx: 32 },
+  high: { pixelRatioCap: 2, decor: 1, meteors: 8, puffs: 24, vfx: 128, trail: true },
+  mid: { pixelRatioCap: 1.5, decor: 1, meteors: 8, puffs: 24, vfx: 96, trail: true },
+  low: { pixelRatioCap: 1, decor: 0.5, meteors: 4, puffs: 12, vfx: 32, trail: false },
 };
 
 const ORDER: readonly Tier[] = ['high', 'mid', 'low'];
