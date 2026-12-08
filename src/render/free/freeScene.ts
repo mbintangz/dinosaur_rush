@@ -26,6 +26,8 @@ import { applyGait, landingSquash } from './gaitRig';
 import { buildCorridor } from './corridor';
 import { createObstacleInstances } from './obstacleInstances';
 import { createDebris } from './debris';
+import { splashFor, toView } from './splash';
+import { addRipple, createRipples, rippleSlots, updateWater } from '../water';
 import { cameraPose, RIG, type Pose } from './cameraRig';
 
 /** Titik lecet per dino: punggung atas (kamera di atas), object-space badan. z = titik tengah sepanjang punggung. */
@@ -95,7 +97,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   let corridor: THREE.Mesh | null = null;
   let tier: Tier = 'high';
   const decorOpts = { half: FREE.halfWidth, margin: 6, farGap: 22, behind: BEHIND, centerX: (z: number) => (map ? map.centerX(Math.max(0, z)) : 0) };
-  let decor: Decor = createDecor(scene, theme, TIERS[tier].decor, decorOpts);
+  let decor: Decor = createDecor(scene, theme, TIERS[tier].decor, { ...decorOpts, tier });
 
   const finish = buildFinish(FREE.halfWidth * 2);
   scene.add(finish);
@@ -107,6 +109,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
   let obstacles = createObstacleInstances(scene, skinsFor(theme), BEHIND, AHEAD);
   const fx = createVfx(scene, theme);
   const debris = createDebris(scene, tier, theme.id);
+  let ripples = createRipples(rippleSlots(tier));
   const eggView = createEggView(scene, BEHIND);
   lighting.apply();
   const ambient = createAmbient(scene);
@@ -225,6 +228,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       landT = null;
       fx.clear();
       debris.clear();
+      ripples = createRipples(rippleSlots(tier));
       lighting.snap(s.wave);
       danger.snap(s.wave === 2 && !s.tutorial ? 1 : 0);
       // luka ikut nyawa sekarang (retry / stage baru = bersih)
@@ -236,7 +240,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       if (id === theme.id && !force) return;
       theme = THEMES[id];
       decor.dispose();
-      decor = createDecor(scene, theme, TIERS[tier].decor, decorOpts);
+      decor = createDecor(scene, theme, TIERS[tier].decor, { ...decorOpts, tier });
       obstacles.dispose();
       obstacles = createObstacleInstances(scene, skinsFor(theme), BEHIND, AHEAD);
       grassMat.color.setHex(theme.ground);
@@ -250,6 +254,7 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
     },
     setTier(t) {
       const prev = TIERS[tier].decor;
+      const prevSlots = rippleSlots(tier);
       tier = t;
       const spec = TIERS[t];
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, spec.pixelRatioCap));
@@ -258,9 +263,11 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       danger.setMaxMeteors(spec.meteors);
       fx.setLimit(spec.vfx);
       debris.setTier(t);
-      if (spec.decor !== prev) {
+      // jumlah slot riak = #define di shader air → material dibikin ulang
+      if (spec.decor !== prev || rippleSlots(t) !== prevSlots) {
         decor.dispose();
-        decor = createDecor(scene, theme, spec.decor, decorOpts);
+        decor = createDecor(scene, theme, spec.decor, { ...decorOpts, tier: t });
+        ripples = createRipples(rippleSlots(t));
       }
     },
     assetsReady() {
@@ -333,26 +340,50 @@ export function createFreeScene(canvas: HTMLCanvasElement): FreeSceneView {
       const dashing = atk && atk.def.speedFactor > 1;
       dustT -= dt;
       bridgeT -= dt;
+      const wet = ground === 'mud' || ground === 'swamp';
+      const weight = GAITS[dinoId].weight;
+      // cipratan di strip basah + riak di shader air (koordinat peta, dikonversi tiap frame)
+      const splash = (landing: boolean, strength = weight) => {
+        const sp = splashFor(ground, tier, { weight: strength, landing, dash: !!dashing });
+        fx.splash(p.x, 0, 0, ground, sp.drops, sp.foam);
+        if (sp.ripple > 0) ripples = addRipple(ripples, p.x, ref, clock, sp.ripple);
+      };
       if (moving && dt > 0) {
         if (wasAirborne && !airborne) {
-          fx.land(p.x, ground);
+          if (wet) splash(true);
+          else fx.land(p.x, ground);
           landT = 0;
           trauma = addTrauma(trauma, 0.1, reduceMotion);
         } else if (dashing && !airborne && dustT <= 0) {
-          fx.trail(p.x, dinoY, ground);
-          dustT = 0.06;
+          // dash di air: semburan depan tiap 0.1 dtk
+          if (wet) splash(false);
+          else fx.trail(p.x, dinoY, ground);
+          dustT = wet ? 0.1 : 0.06;
         } else if (!dashing)
-          // kontak kaki: high tiap kontak (berat = 2 puff), mid tiap 2 kontak, low nggak ada
           for (const c of g.contacts) {
+            if (wet) {
+              splash(false, c.strength);
+              continue;
+            }
+            // debu kontak: high tiap kontak (berat = 2 puff), mid tiap 2 kontak, low nggak ada
             if (tier === 'low' || (tier === 'mid' && contactN++ % 2)) continue;
             fx.footstep(p.x, ground);
             if (tier === 'high' && c.strength >= 1.3) fx.footstep(p.x, ground);
           }
         if (ground === 'bridge' && bridgeT <= 0) {
           fx.bridge(p.x);
+          // sungai di samping jembatan ikut beriak
+          const cx = map ? map.centerX(Math.max(0, ref)) : 0;
+          const side = Math.random() < 0.5 ? -1 : 1;
+          ripples = addRipple(ripples, cx + side * (FREE.halfWidth + 0.8), ref + (Math.random() - 0.5) * 2, clock, 0.8);
           bridgeT = 0.12;
         }
       }
+      updateWater(
+        decor.water,
+        ripples.map((r) => ({ ...r, ...toView(r.x, r.z, ref) })),
+        clock,
+      );
       wasAirborne = airborne;
       const worldSpeed = dt > 0 ? (ref - lastRef) / dt : 0;
       lastRef = ref;

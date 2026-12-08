@@ -12,8 +12,8 @@ export const VFX_CAP = 128;
 const DUST: Record<ThemeId, number> = { land: 0xd9c49a, dirt: 0xe8c890, forest: 0x8c7a5c };
 const ROCK: Record<ThemeId, number> = { land: 0x8d8a86, dirt: 0xb8794a, forest: 0x6f6b66 };
 // tetesan: lumpur #6B4A30 / rawa #4E6B3A (Byakuya), dinaikin dikit biar kebaca di atas genangannya
-const MUD_DROP = 0x86603f;
-const SWAMP_DROP = 0x6a8a4c;
+const MUD_DROP = 0x6b4a2e;
+const SWAMP_DROP = 0x4f6b3a;
 const WATER = 0x9fd8f5;
 const PLANK = 0xc9a77a;
 const STARS = [0xffd23f, 0xff7eb6, 0x7ee8ff, 0xb6ff6b, 0xffffff, 0xffa94d];
@@ -116,6 +116,8 @@ export interface Vfx {
   egg(x: number, y: number, z: number): void;
   /** Satu telapak napak. */
   footstep(x: number, ground: Ground): void;
+  /** Cipratan air/lumpur/rawa: crown splash `drops` tetes + `foam` puff busa (jumlah dari splashFor). */
+  splash(x: number, y: number, z: number, ground: Ground | 'river', drops: number, foam: number): void;
   /** Mendarat abis lompat. */
   land(x: number, ground: Ground): void;
   /** Jejak dash / guling (dipanggil berkala). */
@@ -238,6 +240,17 @@ export function createVfx(scene: THREE.Scene, theme: Theme): Vfx {
       }
       const c = ground === 'bridge' ? PLANK : DUST[themeId];
       puff(fx, 0.1, rnd(0.15, 0.45), c, ground === 'bridge' ? 0.5 : 0.8, { vy: 0.6, vz: 0.6, alpha: ground === 'bridge' ? 0.35 : 0.55, life: 0.55 });
+    },
+    splash(x, y, z, ground, n, foam) {
+      const c = ground === 'mud' ? MUD_DROP : ground === 'swamp' ? SWAMP_DROP : WATER;
+      // crown splash: radial ke atas 2–4 u/dtk (art book §7)
+      for (let i = 0; i < n; i++) {
+        const a = (i / Math.max(1, n)) * Math.PI * 2 + rnd(-0.3, 0.3);
+        const v = rnd(0.8, 1.6);
+        spawn({ x: x + Math.cos(a) * 0.2, y: y + 0.08, z: z + Math.sin(a) * 0.2, vx: Math.cos(a) * v, vy: rnd(2, 4), vz: Math.sin(a) * v, life: 0.55, size: rnd(0.12, 0.2), color: c, alpha: 0.85, gravity: 14, shape: SHAPE.drop, floor: true });
+      }
+      const fc = ground === 'swamp' ? 0xb9c08a : 0xf2f6f2;
+      for (let i = 0; i < foam; i++) puff(x + rnd(-0.3, 0.3), y + 0.05, z + rnd(-0.3, 0.3), fc, 0.6, { vy: 0.2, alpha: 0.6, life: 0.5 });
     },
     land(x, ground) {
       const w = wet(ground);

@@ -48,6 +48,8 @@ export interface WaterOpts {
   deep?: THREE.ColorRepresentation;
   foam?: THREE.ColorRepresentation;
   sky?: THREE.ColorRepresentation;
+  /** Kuat highlight matahari, default 0.9 (lumpur/rawa 0.45). */
+  spec?: number;
 }
 
 const VERT = /* glsl */ `
@@ -73,6 +75,7 @@ uniform vec3 uFoam;
 uniform vec3 uSky;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
+uniform float uSpec;
 uniform float uTime;
 #if RIPPLES > 0
 uniform vec4 uRipples[RIPPLES];
@@ -111,7 +114,7 @@ void main() {
   base *= 0.75 + 0.25 * clamp(dot(nrm, uSunDir), 0.0, 1.0);
   vec3 col = mix(base, uSky, 0.15 + 0.55 * fres);
   float spec = pow(clamp(dot(reflect(-uSunDir, nrm), view), 0.0, 1.0), 120.0);
-  col += uSunColor * spec * 0.9;
+  col += uSunColor * spec * uSpec;
   col = mix(col, uFoam, foam * 0.85);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -146,6 +149,7 @@ export function createWaterMaterial(o: WaterOpts): WaterMaterial {
       uSky: { value: new THREE.Color(o.sky ?? 0x9fd4f0) },
       uSunDir: { value: new THREE.Vector3(0.4, 0.8, -0.45).normalize() },
       uSunColor: { value: new THREE.Color(0xfff2dc) },
+      uSpec: { value: o.spec ?? 0.9 },
       uTime: { value: 0 },
       uRipples: { value: Array.from({ length: Math.max(n, 1) }, () => new THREE.Vector4()) },
     },

@@ -3,6 +3,8 @@ import { createRng } from '../logic/rng';
 import { disposeObject } from './dispose';
 import { surface, surfaceMap, WORLD } from './materials';
 import type { DecorType, Theme } from './themes';
+import type { Tier } from '../logic/progress';
+import { createWaterMaterial, type WaterMaterial, type WaterOpts } from './water';
 
 const TRACK_HALF = 3.3;
 const NEAR_ROWS = 18;
@@ -27,7 +29,17 @@ interface Slot {
 export interface Decor {
   update(distance: number): void;
   dispose(): void;
+  /** Material air strip (1, dipakai semua strip): riak di-update dari luar. */
+  readonly water: WaterMaterial;
 }
+
+/** Warna air per strip (Byakuya, S15): lumpur & rawa lebih gelap + spec ×0.5 biar nggak kayak kaca. */
+const WATER: Record<Theme['strip'], (theme: Theme) => Omit<WaterOpts, 'tier'>> = {
+  river: (th) => ({ shallow: 0x5fc0c8, deep: 0x1f6a86, foam: 0xf2f6f2, sky: th.sky }),
+  mud: () => ({ shallow: 0xa07a4c, deep: 0x5b3b22, foam: 0xd8c4a0, sky: new THREE.Color(0xf6c98a).multiplyScalar(0.6), spec: 0.45 }),
+  // dalam = stripColor rawa (0x2f3a30, PR 71)
+  swamp: (th) => ({ shallow: 0x6b6a45, deep: th.stripColor, foam: 0xb9c08a, sky: new THREE.Color(0x8fc7a0).multiplyScalar(0.5), spec: 0.45 }),
+};
 
 function pickType(types: readonly DecorType[], r: number): number {
   const total = types.reduce((a, t) => a + t.weight, 0);
@@ -56,23 +68,20 @@ function plankTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function buildStrip(theme: Theme, half = TRACK_HALF): THREE.Object3D {
+function buildStrip(theme: Theme, half: number, mat: THREE.Material): THREE.Object3D {
   const g = new THREE.Group();
-  const mat =
-    theme.strip === 'mud'
-      ? new THREE.MeshStandardMaterial({ color: theme.stripColor, roughness: 0.25, metalness: 0.1 })
-      : surface(theme.stripColor, { rough: 0.12, pattern: 'ground', amp: 0.12, scale: 0.4 });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(80, STRIP_DEPTH), mat);
   water.rotation.x = -Math.PI / 2;
-  // sungai di bawah jalur (ada jembatan); lumpur & rawa nutup jalur biar dino beneran nyebur
-  water.position.y = theme.strip === 'river' ? -0.006 : 0.015;
+  // sungai di bawah jalur (ada jembatan); lumpur & rawa nutup jalur biar dino beneran nyebur.
+  // 0.06: di mode bebas (kamera ~34 u) 0.015 kalah depth sama jalur → strip nggak keliatan sama sekali.
+  water.position.y = theme.strip === 'river' ? -0.006 : 0.06;
   g.add(water);
   const rnd = createRng(theme.stripEvery);
   if (theme.strip === 'river') {
     // jembatan papan di atas jalur
     const bridge = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 + 0.4, STRIP_DEPTH), surfaceMap(plankTexture(), { rough: 0.85, pattern: 'bark', amp: 0.3 }));
     bridge.rotation.x = -Math.PI / 2;
-    bridge.position.y = 0.012;
+    bridge.position.y = 0.07; // di atas jalur (lihat catatan 0.06 di atas)
     g.add(bridge);
     const post = surface(0x6e4724, WORLD);
     for (const sx of [-1, 1])
@@ -109,6 +118,8 @@ export interface DecorOptions {
   readonly behind?: number;
   /** Jarak dekor jauh (bukit) dari tepi jalur. Kamera tinggi mode bebas butuh lebih jauh biar bukit nggak nutup layar. */
   readonly farGap?: number;
+  /** Jumlah slot riak air ikut tier (low = 0). */
+  readonly tier?: Tier;
 }
 
 export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts: DecorOptions = {}): Decor {
@@ -120,6 +131,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts:
   const root = new THREE.Group();
   scene.add(root);
   const rnd = createRng(7);
+  const water = createWaterMaterial({ tier: opts.tier ?? 'high', ...WATER[theme.strip](theme) });
 
   const slots: Slot[] = [];
   const counts = theme.decor.map(() => 0);
@@ -161,7 +173,7 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts:
   );
 
   const strips = Array.from({ length: STRIP_POOL }, () => {
-    const s = buildStrip(theme, half);
+    const s = buildStrip(theme, half, water);
     root.add(s);
     return s;
   });
@@ -201,9 +213,11 @@ export function createDecor(scene: THREE.Scene, theme: Theme, density = 1, opts:
         st.visible = z - distance < 90;
       });
     },
+    water,
     dispose() {
       scene.remove(root);
       disposeObject(root);
+      water.dispose();
     },
   };
 }
