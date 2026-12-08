@@ -112,8 +112,10 @@ void main() {
 export interface Vfx {
   /** Rintangan pecah: serpihan + debu (toon: bintang kartun). */
   burst(x: number, y: number, z: number, n?: number, puffs?: number): void;
-  /** Ambil telur: kilau emas kecil. */
+  /** Ambil telur: 8 serpih emas + 1 ring. */
   egg(x: number, y: number, z: number): void;
+  /** Set telur lengkap (x2): ring emas besar + 16 bintang/serpih. */
+  setBurst(x: number, y: number, z: number): void;
   /** Satu telapak napak. */
   footstep(x: number, ground: Ground): void;
   /** Cipratan air/lumpur/rawa: crown splash `drops` tetes + `foam` puff busa (jumlah dari splashFor). */
@@ -225,9 +227,17 @@ export function createVfx(scene: THREE.Scene, theme: Theme): Vfx {
       }
     },
     egg(x, y, z) {
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        spawn({ x, y, z, vx: Math.cos(a) * 1.2, vy: 1.6 + Math.sin(a) * 0.6, life: 0.45, size: 0.14, size1: 0.06, color: GOLD, gravity: 3, shape: toon() ? SHAPE.star : SHAPE.drop });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        spawn({ x, y, z, vx: Math.cos(a) * 1.6, vy: 1.8 + Math.sin(a) * 0.8, vz: Math.sin(a) * 0.6, life: 0.45, size: 0.16, size1: 0.05, color: GOLD, gravity: 4, shape: toon() ? SHAPE.star : SHAPE.shard, rot: a, spin: rnd(-8, 8) });
+      }
+      spawn({ x, y, z, life: 0.35, size: 0.2, size1: 0.9, color: GOLD, alpha: 0.8, shape: SHAPE.ring });
+    },
+    setBurst(x, y, z) {
+      spawn({ x, y: 0.05, z, life: 0.6, size: 0.6, size1: 4, color: GOLD, alpha: 0.9, shape: SHAPE.ring });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        spawn({ x, y, z, vx: Math.cos(a) * 3.2, vy: 2.5 + (i % 2) * 1.5, vz: Math.sin(a) * 3.2, life: 0.7, size: 0.3, size1: 0.1, color: GOLD, gravity: 6, shape: toon() ? SHAPE.star : SHAPE.shard, rot: a, spin: rnd(-6, 6) });
       }
     },
     footstep(x, ground) {

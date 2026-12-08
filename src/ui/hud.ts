@@ -18,6 +18,10 @@ export interface Hud {
   setVignette(intensity: number, pulseHz: number): void;
   /** Pop kecil di sebelah telur ("x2!"). */
   pop(text: string): void;
+  /** Koin yang masih terbang: counter = telur − pending (naik pas koin sampai). */
+  setPending(n: number): void;
+  /** Glow emas 0.6 dtk di counter (set lengkap x2). */
+  glow(): void;
   /** Progres misi live (satu baris kecil); null = sembunyi. */
   setMissions(text: string | null): void;
 }
@@ -49,6 +53,7 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
   let lastEggs = -1;
   const eggsEl = root.querySelector<HTMLDivElement>('.eggs')!;
   const x2 = eggsEl.querySelector<HTMLElement>('.x2')!;
+  let pending = 0;
   const mprog = root.querySelector<HTMLDivElement>('.mprog')!;
   let lastMprog = '';
   let lastVig = '';
@@ -80,13 +85,14 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
         const h = Math.max(0, s.player.hearts);
         hearts.textContent = '❤️'.repeat(h) + '🤍'.repeat(CONFIG.maxHearts - h);
       }
-      if (s.runStats.eggs !== lastEggs) {
-        if (s.runStats.eggs > lastEggs && lastEggs >= 0) {
+      const shown = Math.max(0, s.runStats.eggs - pending);
+      if (shown !== lastEggs) {
+        if (shown > lastEggs && lastEggs >= 0) {
           eggsEl.classList.remove('bump');
           void eggsEl.offsetWidth;
           eggsEl.classList.add('bump');
         }
-        lastEggs = s.runStats.eggs;
+        lastEggs = shown;
         eggsEl.firstChild!.textContent = `🥚 ${lastEggs}`;
       }
       eggsEl.hidden = s.eggs.length === 0;
@@ -127,6 +133,14 @@ export function createHud(root: HTMLElement, overlay: HTMLElement, countdown: HT
       timer.hidden = sec === null;
       timer.textContent = t.replace('!', '');
       timer.classList.toggle('low', t.endsWith('!'));
+    },
+    setPending(n) {
+      pending = n;
+    },
+    glow() {
+      eggsEl.classList.remove('glow');
+      void eggsEl.offsetWidth;
+      eggsEl.classList.add('glow');
     },
     pop(text) {
       x2.textContent = text;
