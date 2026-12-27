@@ -28,12 +28,12 @@
   },
   "homepage": "https://github.com/mbintangz/dinosaur_rush#readme",
   "dependencies": {
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.7",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
     "typescript": "~6.0.3",
